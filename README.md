@@ -76,6 +76,20 @@ After sign-in the app calls `gmail.googleapis.com/gmail/v1/users/me/threads` and
 
 Sign out drops cleanly back to the seeded preview data, so the UI is never broken.
 
+## Adding your OpenAI key — what happens
+
+**Brain → API key → paste → Save & verify** does three things:
+
+1. Stores the key in the iOS Keychain (`AccessibleAfterFirstUnlockThisDeviceOnly`)
+2. Hits `GET https://api.openai.com/v1/models` to confirm the key authenticates. If it does, you see "Verified — key is live" inline and a ✓ badge next to the key in Brain. If OpenAI rejects it (`401`, billing issue, etc.), you see the provider's actual error message verbatim — no guessing.
+3. From that point on, every **Refresh inbox** runs your real Gmail threads through `gpt-4o-mini` to populate:
+   - **`obligation.stakes`** (low / medium / high)
+   - **"Chief recommends ..."** one-line action on the decision card
+   - **A pre-drafted reply** in your voice — drops into "Reply by voice" as the fallback, or sits on the decision card ready for "Save Chief's draft"
+   - Optionally a short action-oriented **title** that overrides the email subject
+
+`response_format: json_object` forces strict JSON parsing so we never have to grep model output. Concurrency capped at 4 in-flight calls during ingest.
+
 ## What's explicitly *not* in this build (spec §11)
 
 Each of these is real, multi-week engineering, not UI work, and the architecture leaves seams for all of them:

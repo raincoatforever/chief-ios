@@ -72,14 +72,10 @@ struct BrainView: View {
         .scrollIndicators(.hidden)
         .background(ChiefColors.paper)
         .sheet(isPresented: $showKeySheet) {
-            APIKeySheet(initialValue: state.maskedKey.isEmpty ? "" : "") { newKey in
-                state.saveAPIKey(newKey)
-            } onClear: {
-                state.clearAPIKey()
-            }
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(ChiefColors.paper)
+            APIKeySheet()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(ChiefColors.paper)
         }
     }
 
@@ -103,9 +99,14 @@ struct BrainView: View {
                 Button {
                     showKeySheet = true
                 } label: {
-                    Text(state.hasAPIKey ? state.maskedKey : "Add key")
-                        .font(.system(size: 12.5, design: .monospaced))
-                        .foregroundStyle(ChiefColors.inkSoft)
+                    HStack(spacing: 6) {
+                        if state.hasAPIKey {
+                            keyStatusBadge
+                        }
+                        Text(state.hasAPIKey ? state.maskedKey : "Add key")
+                            .font(.system(size: 12.5, design: .monospaced))
+                            .foregroundStyle(ChiefColors.inkSoft)
+                    }
                 }
                 .buttonStyle(.plain)
             }
@@ -116,6 +117,21 @@ struct BrainView: View {
                 Spacer()
             }
             .padding(.vertical, 8)
+        }
+    }
+
+    @ViewBuilder
+    private var keyStatusBadge: some View {
+        if state.validatingKey {
+            ProgressView().controlSize(.mini)
+        } else if state.keyValidationOK {
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(ChiefColors.accent)
+        } else if state.keyValidationMessage != nil {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(ChiefColors.signal)
         }
     }
 
@@ -265,22 +281,20 @@ struct AutonomyDial: View {
 }
 
 struct APIKeySheet: View {
+    @Environment(AppState.self) private var state
     @Environment(\.dismiss) private var dismiss
-    @State var initialValue: String
     @State private var key: String = ""
-    let onSave: (String) -> Void
-    let onClear: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Capsule().fill(ChiefColors.line).frame(width: 38, height: 5)
                 .frame(maxWidth: .infinity).padding(.top, 6).padding(.bottom, 16)
 
-            Text("Your API key")
+            Text("Your \(state.provider.rawValue) API key")
                 .font(ChiefFont.sheetTitle)
                 .foregroundStyle(ChiefColors.ink)
                 .padding(.bottom, 5)
-            Text("Stored only on this device in the iOS Keychain. Chief never sends it anywhere except your chosen provider.")
+            Text("Stored only on this device in the iOS Keychain. Saving verifies the key against \(state.provider.rawValue) so you know right away if it's live.")
                 .font(ChiefFont.sans(12.5))
                 .foregroundStyle(ChiefColors.inkSoft)
                 .lineSpacing(3)
@@ -299,29 +313,54 @@ struct APIKeySheet: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .strokeBorder(ChiefColors.line, lineWidth: 1)
                 )
-                .padding(.bottom, 14)
+                .padding(.bottom, 10)
+
+            if let msg = state.keyValidationMessage {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: state.keyValidationOK ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(state.keyValidationOK ? ChiefColors.accent : ChiefColors.signal)
+                    Text(msg)
+                        .font(ChiefFont.sans(12))
+                        .foregroundStyle(state.keyValidationOK ? ChiefColors.accentDeep : ChiefColors.signal)
+                        .lineSpacing(2)
+                        .multilineTextAlignment(.leading)
+                }
+                .padding(11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill((state.keyValidationOK ? ChiefColors.accentSoft : ChiefColors.signalSoft).opacity(0.7))
+                )
+                .padding(.bottom, 10)
+            }
 
             HStack(spacing: 8) {
-                ChiefButton(title: "Save", kind: .primary) {
-                    onSave(key)
-                    dismiss()
+                ChiefButton(title: state.validatingKey ? "Verifying…" : "Save & verify", kind: .primary) {
+                    Task {
+                        await state.saveAPIKey(key)
+                        if state.keyValidationOK { dismiss() }
+                    }
                 }
                 ChiefButton(title: "Cancel", kind: .secondary) {
                     dismiss()
                 }
             }
+            .disabled(state.validatingKey)
 
-            Button {
-                onClear()
-                dismiss()
-            } label: {
-                Text("Remove stored key")
-                    .font(ChiefFont.sans(12, weight: .semibold))
-                    .foregroundStyle(ChiefColors.signal)
-                    .padding(.top, 14)
-                    .frame(maxWidth: .infinity)
+            if state.hasAPIKey {
+                Button {
+                    state.clearAPIKey()
+                    dismiss()
+                } label: {
+                    Text("Remove stored key")
+                        .font(ChiefFont.sans(12, weight: .semibold))
+                        .foregroundStyle(ChiefColors.signal)
+                        .padding(.top, 14)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             Spacer()
         }

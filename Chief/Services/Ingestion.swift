@@ -25,6 +25,8 @@ struct Ingestion {
 
     let gmail: GmailClient
     let myEmail: String?
+    let myName: String?
+    let llm: LLMProvider
 
     func run(maxThreads: Int = 25) async throws -> Result {
         let summaries = try await gmail.listInboxThreads(maxResults: maxThreads)
@@ -139,12 +141,83 @@ struct Ingestion {
         obligations.sort { ($0.createdAt) > ($1.createdAt) }
         ledger.sort { $0.openedAt > $1.openedAt }
 
+        // --- LLM enrichment ---------------------------------------------------------
+        // Ask the configured LLM to read each needs-you thread and propose:
+        //   - stakes (overrides the keyword heuristic above)
+        //   - one-line recommendation
+        //   - a draft reply in the user's voice (lands on the decision card)
+        // MockLLMProvider returns nil here → heuristics stand. OpenAI populates everything.
+        obligations = await enrich(obligations)
+
         return Result(
             obligations: obligations,
             ledger: ledger,
             handled: Array(handled.prefix(8)),
             totalNew: details.count
         )
+    }
+
+    // MARK: - LLM enrichment
+
+    private func enrich(_ obligations: [Obligation]) async -> [Obligation] {
+        let batchSize = 4
+        var enriched = obligations
+        var i = 0
+        while i < enriched.count {
+            let end = min(i + batchSize, enriched.count)
+            let slice = Array(enriched[i..<end])
+
+            let results: [(UUID, ThreadAnalysis?)] = await withTaskGroup(of: (UUID, ThreadAnalysis?).self) { group in
+                for ob in slice {
+                    guard ob.state == .needsYou else {
+                        group.addTask { (ob.id, nil) }
+                        continue
+                    }
+                    let input = ThreadAnalysisInput(
+                        subject: ob.title,
+                        messages: ob.messages.map {
+                            ThreadAnalysisInput.Msg(
+                                from: $0.from.name,
+                                body: $0.body,
+                                isFromMe: $0.from.email.map { $0.caseInsensitiveCompare(myEmail ?? "") == .orderedSame } ?? false
+                            )
+                        },
+                        myName: myName,
+                        myEmail: myEmail
+                    )
+                    let provider = llm
+                    group.addTask {
+                        let result = await provider.analyzeThread(input)
+                        return (ob.id, result)
+                    }
+                }
+                var out: [(UUID, ThreadAnalysis?)] = []
+                for await pair in group { out.append(pair) }
+                return out
+            }
+
+            for (id, analysis) in results {
+                guard let analysis,
+                      let idx = enriched.firstIndex(where: { $0.id == id }) else { continue }
+                enriched[idx].stakes = analysis.stakesDomain
+                if !analysis.recommendation.isEmpty {
+                    enriched[idx].recommendation = analysis.recommendation
+                }
+                if !analysis.draft.isEmpty {
+                    var d = enriched[idx].draft ?? Draft(to: enriched[idx].participants,
+                                                         subject: enriched[idx].draft?.subject,
+                                                         body: "")
+                    d.body = analysis.draft
+                    enriched[idx].draft = d
+                }
+                if let t = analysis.title, !t.isEmpty {
+                    enriched[idx].title = t
+                }
+            }
+
+            i += batchSize
+        }
+        return enriched
     }
 
     // MARK: - Helpers

@@ -5,6 +5,10 @@ struct AnthropicLLMProvider: LLMProvider {
     var model: String = "claude-sonnet-4-5"
     var maxTokens: Int = 1000
 
+    /// Not implemented yet — selecting Anthropic in the Brain provider menu falls back
+    /// to Ingestion's heuristics for thread analysis. The OpenAI path is the live one in v1.
+    func analyzeThread(_ input: ThreadAnalysisInput) async -> ThreadAnalysis? { nil }
+
     func polish(rough: String, context: String, recipient: String, fallback: String) async -> String {
         let prompt = """
         You are Chief, an executive assistant drafting an email on behalf of Maya, a busy startup founder. Her voice is warm but direct, concise, and free of corporate fluff; she signs off "— M" or "Maya".

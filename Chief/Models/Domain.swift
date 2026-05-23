@@ -134,8 +134,8 @@ struct ModelAssignment: Identifiable {
 }
 
 enum LLMProviderKind: String, CaseIterable, Identifiable {
-    case anthropic = "Anthropic"
     case openai = "OpenAI"
+    case anthropic = "Anthropic"
     case mock = "Mock (offline)"
     var id: String { rawValue }
 }

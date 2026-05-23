@@ -57,9 +57,12 @@ final class AppState {
 
     // MARK: - Brain / settings
     var autonomy: AutonomyTier = .draft
-    var provider: LLMProviderKind = .anthropic
+    var provider: LLMProviderKind = .openai
     var hasAPIKey: Bool = false
     var maskedKey: String = ""
+    var keyValidationMessage: String? = nil
+    var keyValidationOK: Bool = false
+    var validatingKey: Bool = false
 
     // MARK: - Services
     let keychain = KeychainService()
@@ -316,7 +319,12 @@ final class AppState {
         defer { ingestInFlight = false }
 
         let client = GmailClient(accessTokenProvider: { try await self.auth.freshAccessToken() })
-        let ingest = Ingestion(gmail: client, myEmail: auth.currentUser?.email)
+        let ingest = Ingestion(
+            gmail: client,
+            myEmail: auth.currentUser?.email,
+            myName: auth.currentUser?.givenName ?? auth.currentUser?.displayName,
+            llm: llm
+        )
         let result = try await ingest.run(maxThreads: 25)
 
         withAnimation(.easeOut(duration: 0.4)) {
@@ -330,21 +338,47 @@ final class AppState {
     }
 
     // MARK: - API key
+    //
+    // Save → store in Keychain → validate against the provider so the user gets real
+    // feedback ("Verified", or the provider's actual error). Without this you'd only
+    // discover a bad key on the next ingest.
 
-    func saveAPIKey(_ raw: String) {
+    func saveAPIKey(_ raw: String) async {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         try? keychain.set(trimmed, for: KeychainService.apiKeyKey)
         hasAPIKey = true
-        maskedKey = "sk-···· " + String(trimmed.suffix(4))
+        maskedKey = mask(trimmed)
         rebuildLLM(with: trimmed)
-        showToast("Key saved · stored in Keychain", check: true)
+        await validateKey(trimmed)
+    }
+
+    func validateCurrentKey() async {
+        guard let k = try? keychain.get(KeychainService.apiKeyKey), !k.isEmpty else { return }
+        await validateKey(k)
+    }
+
+    private func validateKey(_ key: String) async {
+        validatingKey = true
+        keyValidationMessage = nil
+        let result: KeyValidation
+        switch provider {
+        case .openai:    result = await OpenAILLMProvider.validate(key: key)
+        case .anthropic: result = KeyValidation(ok: true, message: "Saved (Anthropic key not auto-verified in v1).")
+        case .mock:      result = KeyValidation(ok: true, message: "Mock provider — no key needed.")
+        }
+        validatingKey = false
+        keyValidationOK = result.ok
+        keyValidationMessage = result.message
+        showToast(result.ok ? "Key verified ✓" : "Key rejected", check: result.ok)
     }
 
     func clearAPIKey() {
         try? keychain.remove(KeychainService.apiKeyKey)
         hasAPIKey = false
         maskedKey = ""
+        keyValidationMessage = nil
+        keyValidationOK = false
         llm = MockLLMProvider()
         showToast("Key removed · running on mock", check: true)
     }
@@ -352,16 +386,26 @@ final class AppState {
     private func loadAPIKey() {
         if let k = try? keychain.get(KeychainService.apiKeyKey), !k.isEmpty {
             hasAPIKey = true
-            maskedKey = "sk-···· " + String(k.suffix(4))
+            maskedKey = mask(k)
             rebuildLLM(with: k)
+            // Quietly re-validate in the background so the UI shows live status.
+            Task { await validateKey(k) }
         }
+    }
+
+    private func mask(_ key: String) -> String {
+        // "sk-···· abcd" — first 3 + last 4 with a redaction in between.
+        if key.count <= 8 { return String(repeating: "•", count: key.count) }
+        let head = String(key.prefix(3))
+        let tail = String(key.suffix(4))
+        return "\(head)···· \(tail)"
     }
 
     private func rebuildLLM(with key: String) {
         switch provider {
+        case .openai:    llm = OpenAILLMProvider(apiKey: key)
         case .anthropic: llm = AnthropicLLMProvider(apiKey: key)
-        case .openai: llm = MockLLMProvider() // OpenAI adapter omitted in v0 — falls back to mock
-        case .mock: llm = MockLLMProvider()
+        case .mock:      llm = MockLLMProvider()
         }
     }
 
@@ -369,8 +413,11 @@ final class AppState {
         provider = kind
         if let k = try? keychain.get(KeychainService.apiKeyKey), !k.isEmpty {
             rebuildLLM(with: k)
+            Task { await validateKey(k) }
         } else {
             llm = MockLLMProvider()
+            keyValidationMessage = nil
+            keyValidationOK = false
         }
     }
 }
