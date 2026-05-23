@@ -70,32 +70,39 @@ struct GmailClient: Sendable {
         return try await get(url: url)
     }
 
-    // MARK: - Send
+    // MARK: - Draft (v1 is drafts-only — nothing leaves the account from the app)
 
-    /// Sends `body` as a plain-text email. If `inReplyTo` / `references` / `threadId` are supplied,
-    /// the message is threaded against the original conversation.
+    /// Saves `body` to the user's Gmail Drafts folder. If `inReplyTo` / `references` /
+    /// `threadId` are supplied, the draft is threaded against the original conversation
+    /// so it shows up in the right Gmail thread for the user to review and send.
     @discardableResult
-    func send(to: [String],
-              from: String,
-              subject: String,
-              body: String,
-              inReplyTo: String? = nil,
-              references: String? = nil,
-              threadId: String? = nil) async throws -> SendResult {
+    func createDraft(to: [String],
+                     from: String,
+                     subject: String,
+                     body: String,
+                     inReplyTo: String? = nil,
+                     references: String? = nil,
+                     threadId: String? = nil) async throws -> DraftResult {
         let mime = Self.buildMIME(to: to, from: from, subject: subject, body: body,
                                   inReplyTo: inReplyTo, references: references)
         let raw = Self.base64URLEncode(mime.data(using: .utf8) ?? Data())
 
-        var payload: [String: Any] = ["raw": raw]
-        if let threadId { payload["threadId"] = threadId }
+        var message: [String: Any] = ["raw": raw]
+        if let threadId { message["threadId"] = threadId }
+        let payload: [String: Any] = ["message": message]
 
-        let url = base.appendingPathComponent("messages/send")
+        let url = base.appendingPathComponent("drafts")
         return try await post(url: url, json: payload)
     }
 
-    struct SendResult: Decodable {
-        let id: String
-        let threadId: String?
+    struct DraftResult: Decodable {
+        let id: String                  // the draft's ID
+        let message: DraftMessage?      // the underlying message + threadId
+
+        struct DraftMessage: Decodable {
+            let id: String?
+            let threadId: String?
+        }
     }
 
     // MARK: - HTTP

@@ -28,9 +28,13 @@ enum Config {
         !googleClientID.isEmpty && googleClientID.hasSuffix(".apps.googleusercontent.com")
     }
 
-    /// Gmail OAuth scopes we request (spec §10 — minimum needed for read + reply).
+    /// Gmail OAuth scopes we request.
+    /// v1 is *drafts-only*: Chief writes replies into your Gmail Drafts folder
+    /// for you to review and send manually. Nothing leaves your account from
+    /// the app itself. `gmail.compose` is the minimum scope that allows
+    /// drafts.create. (Spec §8 — Tier-1 default autonomy.)
     static let gmailScopes: [String] = [
         "https://www.googleapis.com/auth/gmail.readonly",
-        "https://www.googleapis.com/auth/gmail.send",
+        "https://www.googleapis.com/auth/gmail.compose",
     ]
 }

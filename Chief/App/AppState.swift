@@ -188,38 +188,41 @@ final class AppState {
         showToast(text, check: true)
     }
 
-    // MARK: - Send paths
+    // MARK: - Draft paths
+    //
+    // v1 is drafts-only: every "Send" button actually saves a draft into the user's
+    // Gmail Drafts folder. The user reviews and sends from Gmail. Nothing leaves
+    // the account from the app itself. (Spec §8 — Tier-1 default autonomy.)
 
-    /// Send the decision reply. If backed by Gmail, hits gmail.send and threads against the original.
-    /// Otherwise updates local mock state.
+    /// Save the decision reply as a draft in Gmail.
     func sendDecisionReply(_ obligationID: UUID, body: String) {
         guard let idx = obligations.firstIndex(where: { $0.id == obligationID }) else { return }
         let ob = obligations[idx]
 
         Task { [weak self] in
             guard let self else { return }
-            await self.performSend(obligation: ob, body: body, successToast: ob.gmailThreadID == nil ? "Booked Friday 10:00 — invite sent" : "Reply sent")
+            await self.performSaveDraft(obligation: ob, body: body)
         }
     }
 
+    /// Save a drafted-row reply as a Gmail draft.
     func sendDraftedObligation(_ obligationID: UUID, body: String? = nil) {
         guard let idx = obligations.firstIndex(where: { $0.id == obligationID }) else { return }
         let ob = obligations[idx]
-        let send = body ?? ob.draft?.body ?? ""
+        let text = body ?? ob.draft?.body ?? ""
 
         Task { [weak self] in
             guard let self else { return }
-            let recipient = ob.participants.first?.name.split(separator: " ").first.map(String.init) ?? "them"
-            await self.performSend(obligation: ob, body: send, successToast: "Sent to \(recipient)")
+            await self.performSaveDraft(obligation: ob, body: text)
         }
     }
 
-    private func performSend(obligation: Obligation, body: String, successToast: String) async {
-        // Live path: real Gmail send
+    private func performSaveDraft(obligation: Obligation, body: String) async {
+        // Live path: create a real Gmail draft
         if let threadID = obligation.gmailThreadID, isAuthenticated {
             do {
                 let client = GmailClient(accessTokenProvider: { try await self.auth.freshAccessToken() })
-                _ = try await client.send(
+                _ = try await client.createDraft(
                     to: obligation.recipientEmails.isEmpty
                         ? obligation.participants.compactMap { $0.email }
                         : obligation.recipientEmails,
@@ -230,16 +233,17 @@ final class AppState {
                     references: obligation.referencesHeader,
                     threadId: threadID
                 )
-                await markHandled(obligation.id, toast: successToast)
+                await markHandled(obligation.id, toast: "Draft saved to Gmail · review and send there")
                 // Re-ingest soon so the thread reflects the new state
                 Task { try? await self.refreshGmail() }
             } catch {
-                showToast("Send failed: \(error.localizedDescription)")
+                showToast("Couldn’t save draft: \(error.localizedDescription)")
             }
             return
         }
-        // Preview path: local mock state
-        await markHandled(obligation.id, toast: successToast)
+
+        // Preview path: no Gmail connection, just update local state.
+        await markHandled(obligation.id, toast: "Draft saved · open Gmail to send (preview mode)")
     }
 
     private func markHandled(_ id: UUID, toast: String) async {

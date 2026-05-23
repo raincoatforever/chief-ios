@@ -101,7 +101,7 @@ enum SeedData {
         LedgerEntry(id: UUID(), direction: .youOwe, person: devon,
                     title: "Devon — designer intro",
                     detail: "Asked 3 days ago · draft ready",
-                    isWarning: false, hasDraft: true, actionLabel: "Send",
+                    isWarning: false, hasDraft: true, actionLabel: "Save",
                     dueDate: nil, openedAt: Date().addingTimeInterval(-3 * 86400)),
         LedgerEntry(id: UUID(), direction: .youOwe, person: landlord,
                     title: "Landlord — lease decision",

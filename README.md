@@ -32,7 +32,7 @@ Google's OAuth requirements mean this is a one-time setup nobody can skip — bu
 3. App info: app name `Chief (dev)`, your email as User support + Developer contact.
 4. **Scopes:** add
    - `https://www.googleapis.com/auth/gmail.readonly`
-   - `https://www.googleapis.com/auth/gmail.send`
+   - `https://www.googleapis.com/auth/gmail.compose` *(allows drafts; v1 never sends)*
 5. **Test users:** add the Gmail account(s) you want to sign in with. Up to **100 testers** is fine without further review.
 
 > Both Gmail scopes are *restricted*. Going beyond test users (i.e. public launch) requires Google's **CASA assessment** — spec §10 calls this out as a multi-week gating item. Test mode covers all development.
@@ -72,7 +72,7 @@ After sign-in the app calls `gmail.googleapis.com/gmail/v1/users/me/threads` and
 | **Queue** | Latest inbox threads where the last message is from someone else become decision cards; thread context + sender → AI polish prompt |
 | **Ledger** | Heuristic derivation: *Owed to you* = sent thread + no reply for 48h+; *You owe* = inbound thread + you haven't replied |
 | **Brain → Account** | Signed-in name/email, Refresh inbox, Sign out |
-| **Voice reply Send** | `gmail.send` with RFC822 MIME, threaded via `In-Reply-To` + `References` + `threadId` |
+| **Voice reply "Save draft"** | `gmail.drafts.create` with RFC822 MIME, threaded via `In-Reply-To` + `References` + `threadId`. The draft lands in your Gmail Drafts folder for you to review and send manually — Chief never sends anything itself. (Spec §8 Tier-1.) |
 
 Sign out drops cleanly back to the seeded preview data, so the UI is never broken.
 

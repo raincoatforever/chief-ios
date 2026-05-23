@@ -101,8 +101,8 @@ final class GoogleAuth {
     var hasGmailReadScope: Bool {
         grantedScopes().contains("https://www.googleapis.com/auth/gmail.readonly")
     }
-    var hasGmailSendScope: Bool {
-        grantedScopes().contains("https://www.googleapis.com/auth/gmail.send")
+    var hasGmailComposeScope: Bool {
+        grantedScopes().contains("https://www.googleapis.com/auth/gmail.compose")
     }
 
     private func apply(_ user: GIDGoogleUser) {

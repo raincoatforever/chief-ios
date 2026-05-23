@@ -83,9 +83,13 @@ struct VoiceReplySheet: View {
 
     private var resultView: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Ready to send")
+            Text("Ready to save as draft")
                 .font(ChiefFont.sheetTitle)
                 .foregroundStyle(ChiefColors.ink)
+                .padding(.bottom, 4)
+            Text("Saves to your Gmail Drafts — Chief won’t send anything.")
+                .font(ChiefFont.sans(11.5))
+                .foregroundStyle(ChiefColors.inkFaint)
                 .padding(.bottom, 14)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -127,7 +131,7 @@ struct VoiceReplySheet: View {
             .padding(.bottom, 16)
 
             HStack(spacing: 8) {
-                ChiefButton(title: "Send", kind: .primary) { send() }
+                ChiefButton(title: "Save draft", kind: .primary) { send() }
                 ChiefButton(title: "Say it again", kind: .secondary) { restart() }
             }
         }
@@ -224,7 +228,8 @@ struct VoiceReplySheet: View {
         if let id = context.obligationID {
             state.sendDecisionReply(id, body: polished)
         } else {
-            state.celebrate("Sent to \(context.recipient)")
+            // Ad-hoc compose from FAB — no Gmail thread to attach to yet.
+            state.celebrate("Draft saved (preview) · \(context.recipient)")
         }
         dismiss()
     }

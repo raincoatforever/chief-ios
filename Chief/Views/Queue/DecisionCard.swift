@@ -189,11 +189,11 @@ struct DecisionCard: View {
             }
             HStack(spacing: 16) {
                 Button {
-                    if let body = obligation.draft?.body {
+                    if let body = obligation.draft?.body, !body.isEmpty {
                         state.sendDecisionReply(obligation.id, body: body)
                     }
                 } label: {
-                    Text("Use Chief’s draft")
+                    Text("Save Chief’s draft")
                         .font(ChiefFont.sans(12, weight: .semibold))
                         .foregroundStyle(ChiefColors.accent)
                 }

@@ -20,7 +20,7 @@ struct ReviewDraftSheet: View {
                 .font(ChiefFont.sheetTitle)
                 .foregroundStyle(ChiefColors.ink)
                 .padding(.bottom, 5)
-            Text("In your voice. Edit anything, then send.")
+            Text("In your voice. Edit anything, then save to your Gmail Drafts.")
                 .font(ChiefFont.sans(12.5))
                 .foregroundStyle(ChiefColors.inkSoft)
                 .padding(.bottom, 14)
@@ -41,7 +41,7 @@ struct ReviewDraftSheet: View {
                 .padding(.bottom, 14)
 
             HStack(spacing: 8) {
-                ChiefButton(title: "Send", kind: .primary) {
+                ChiefButton(title: "Save draft", kind: .primary) {
                     state.sendDraftedObligation(obligation.id, body: draftBody)
                     dismiss()
                 }
