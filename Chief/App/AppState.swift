@@ -132,14 +132,16 @@ final class AppState {
     }
 
     var briefNarrative: AttributedString {
-        let filed = handled.count
-        let drafted = obligations.filter { $0.state == .drafted }.count
-        let needs = obligations.filter { $0.state == .needsYou }.count
-        let inboxTotal = filed + drafted + needs
+        let notif = notificationCount + handled.count   // both buckets contribute to "filed quietly"
+        let heads = headsUpCount
+        let drafted = draftedCount
+        let needs = needsYouCount
+        let inboxTotal = notif + drafted + needs + heads
 
         let opening: String
         switch dataSource {
-        case .preview: opening = "Nine landed overnight."
+        case .preview:
+            opening = "Nine landed overnight."
         case .gmail:
             if inboxTotal == 0 { opening = "Inbox is quiet." }
             else { opening = "\(spelled(inboxTotal).capitalized) landed since last check." }
@@ -147,12 +149,27 @@ final class AppState {
 
         var s = AttributedString(opening + " I filed ")
         s.foregroundColor = ChiefColors.bodySerif
-        s += highlighted("\(spelled(filed))")
-        s += plain(", drafted ")
-        s += highlighted("\(spelled(drafted)) repl\(drafted == 1 ? "y" : "ies")")
-        s += plain(" in your voice, and there’s ")
-        s += highlighted("\(spelled(needs)) thing\(needs == 1 ? "" : "s")")
-        s += plain(needs == 0 ? " left for you." : " only you can decide.")
+        s += highlighted("\(spelled(notif)) notification\(notif == 1 ? "" : "s")")
+        s += plain(" quietly")
+        if drafted > 0 {
+            s += plain(", drafted ")
+            s += highlighted("\(spelled(drafted)) repl\(drafted == 1 ? "y" : "ies")")
+            s += plain(" in your voice")
+        }
+        if heads > 0 {
+            s += plain(", flagged ")
+            s += highlighted("\(spelled(heads)) thing\(heads == 1 ? "" : "s")")
+            s += plain(heads == 1 ? " for your attention" : " for your attention")
+        }
+        s += plain(", and ")
+        if needs == 0 {
+            s += highlighted("nothing")
+            s += plain(" needs you right now.")
+        } else {
+            s += plain("there’s ")
+            s += highlighted("\(spelled(needs)) thing\(needs == 1 ? "" : "s")")
+            s += plain(" only you can decide.")
+        }
         return s
     }
 
@@ -173,10 +190,20 @@ final class AppState {
         return "\(n)"
     }
 
-    var needsYouCount: Int { obligations.filter { $0.state == .needsYou }.count }
-    var draftedCount: Int  { obligations.filter { $0.state == .drafted }.count }
-    var primaryDecision: Obligation? { obligations.first { $0.state == .needsYou } }
+    // Queue is for human decisions only — automated mail never appears here.
+    var needsYouCount: Int    { obligations.filter { $0.state == .needsYou && $0.category == .personal }.count }
+    var draftedCount: Int     { obligations.filter { $0.state == .drafted }.count }
+    var primaryDecision: Obligation? {
+        obligations.first { $0.state == .needsYou && $0.category == .personal }
+    }
     var draftedObligations: [Obligation] { obligations.filter { $0.state == .drafted } }
+
+    // New Brief buckets:
+    var headsUpObligations: [Obligation]    { obligations.filter { $0.category == .headsUp } }
+    var notificationObligations: [Obligation] { obligations.filter { $0.category == .notification } }
+    var headsUpCount: Int       { headsUpObligations.count }
+    var notificationCount: Int  { notificationObligations.count }
+
     var owedToYou: [LedgerEntry] { ledger.filter { $0.direction == .owedToYou && !$0.closed } }
     var youOwe: [LedgerEntry]    { ledger.filter { $0.direction == .youOwe && !$0.closed } }
 

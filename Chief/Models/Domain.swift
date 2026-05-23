@@ -11,6 +11,19 @@ enum ObligationState: String, Codable {
     case handled       // resolved
 }
 
+/// Where this thing belongs in the user's attention.
+/// Set heuristically at ingest (List-Unsubscribe / noreply senders) and refined by the LLM.
+enum ObligationCategory: String, Codable {
+    /// Human-to-human; a reply is plausibly owed. Goes to the Queue.
+    case personal
+    /// Automated but worth knowing — bills, security alerts, deadlines, account issues.
+    /// Surfaces in the Brief's "Heads up" section, never in the Queue.
+    case headsUp = "heads_up"
+    /// Automated and low-priority — newsletters, dev-tool digests (GitHub/Jira), social.
+    /// Quietly filed in the Brief's "Filed for you" section.
+    case notification
+}
+
 struct Person: Identifiable, Hashable, Codable {
     var id = UUID()
     var name: String
@@ -45,6 +58,8 @@ struct Obligation: Identifiable, Hashable {
     var context: String?
     var stakes: Stakes
     var state: ObligationState
+    /// Which Brief bucket this belongs to. Defaults to .personal for legacy seed data.
+    var category: ObligationCategory = .personal
     var recommendation: String?
     var draft: Draft?
     var participants: [Person]

@@ -198,6 +198,12 @@ struct ParsedMessage: Identifiable, Hashable {
     var messageID: String?    // RFC822 Message-ID, used for threading replies
     var references: [String]  // RFC822 References chain
     var isFromMe: Bool
+
+    // Headers used to identify automated/bulk mail (List-Unsubscribe, Auto-Submitted, Precedence).
+    // Presence of any of these is a near-perfect signal we're looking at a notification, not a person.
+    var hasListUnsubscribe: Bool
+    var autoSubmitted: String?  // RFC 3834: "no" if absent; "auto-generated", "auto-replied", etc.
+    var precedence: String?     // "bulk" / "list" / "junk" for mailing lists & marketing
 }
 
 enum MimeParser {
@@ -222,6 +228,10 @@ enum MimeParser {
         let bodyText = extractText(from: raw.payload) ?? raw.snippet ?? ""
         let isFromMe = myEmail.map { fromEmail.caseInsensitiveCompare($0) == .orderedSame } ?? false
 
+        let hasListUnsub = h("List-Unsubscribe") != nil || h("List-Id") != nil
+        let autoSubmitted = h("Auto-Submitted")
+        let precedence = h("Precedence")
+
         return ParsedMessage(
             id: raw.id,
             threadId: raw.threadId,
@@ -235,7 +245,10 @@ enum MimeParser {
             bodyText: bodyText,
             messageID: messageID,
             references: references,
-            isFromMe: isFromMe
+            isFromMe: isFromMe,
+            hasListUnsubscribe: hasListUnsub,
+            autoSubmitted: autoSubmitted,
+            precedence: precedence
         )
     }
 

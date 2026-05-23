@@ -12,18 +12,32 @@ struct ThreadAnalysisInput: Sendable {
     let messages: [Msg]
     let myName: String?
     let myEmail: String?
+    /// Heuristic hint from the headers (List-Unsubscribe / Auto-Submitted / Precedence / noreply sender).
+    /// The model gets this as a *prior* but can still upgrade — e.g. a noreply Stripe payment-failed mail
+    /// is automated but absolutely a heads-up, not a notification.
+    var likelyAutomated: Bool = false
 }
 
 // MARK: - Outputs
 
 enum AnalysisStakes: String, Codable, Sendable { case low, medium, high }
 
-/// What a thread analysis call returns. Populates the decision card on a live obligation.
+enum AnalysisCategory: String, Codable, Sendable {
+    case personal
+    case headsUp = "heads_up"
+    case notification
+}
+
+/// What a thread analysis call returns. Populates the decision card on a live obligation
+/// and decides which Brief bucket it falls into.
 struct ThreadAnalysis: Codable, Sendable {
+    /// Where this thread belongs in the user's attention.
+    let category: AnalysisCategory
     let stakes: AnalysisStakes
-    /// One sentence — what Chief thinks you should do.
+    /// One sentence — what Chief thinks you should do (or know).
     let recommendation: String
-    /// A reply Chief would send in the user's voice, ready to drop into Gmail Drafts.
+    /// A reply Chief would send in the user's voice. Empty for non-personal threads
+    /// since you generally don't reply to bills or GitHub digests.
     let draft: String
     /// Short, action-oriented title (overrides the subject if non-empty).
     let title: String?
@@ -33,6 +47,14 @@ struct ThreadAnalysis: Codable, Sendable {
         case .low: return .low
         case .medium: return .medium
         case .high: return .high
+        }
+    }
+
+    var categoryDomain: ObligationCategory {
+        switch category {
+        case .personal: return .personal
+        case .headsUp: return .headsUp
+        case .notification: return .notification
         }
     }
 }

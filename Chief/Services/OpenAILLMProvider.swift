@@ -53,17 +53,42 @@ struct OpenAILLMProvider: LLMProvider {
             "\($0.isFromMe ? "Me (\(me))" : $0.from): \($0.body.prefix(900))"
         }.joined(separator: "\n\n---\n\n")
 
+        let automatedHint = input.likelyAutomated
+            ? "Headers strongly suggest this is automated (List-Unsubscribe / Auto-Submitted / noreply sender)."
+            : "Headers suggest this is human-written, but verify from the content."
+
         let system = """
-        You are Chief, an executive assistant reading \(me)'s email and deciding what they should do.
-        For each thread you'll return strict JSON with this shape:
+        You are Chief, an executive assistant reading \(me)'s email and deciding where each thread belongs.
+
+        Triage first, then enrich. Return strict JSON with this shape:
           {
-            "stakes": "low" | "medium" | "high",
-            "recommendation": "one sentence — what should they do here?",
-            "draft": "a reply written in their voice, ready to send. May be empty if no reply is appropriate.",
-            "title": "short action-oriented title, ≤8 words, or empty string"
+            "category": "personal" | "heads_up" | "notification",
+            "stakes":   "low" | "medium" | "high",
+            "recommendation": "one sentence — what should they do (or know)?",
+            "draft":    "a reply in their voice, ready to send. EMPTY STRING for heads_up and notification — they don't reply to those.",
+            "title":    "short action-oriented title, ≤8 words, or empty string"
           }
-        Voice rules for "draft": warm, direct, concise, no corporate fluff. Sign off "— M" unless context demands more formal. Preserve specifics (times, names, decisions). Invent nothing — if a detail isn't in the thread, leave room or ask.
-        Stakes: high = money, legal, key relationships; medium = client/team/scheduling; low = newsletters, FYI, automated.
+
+        Category rules — this is the most important decision:
+          • "personal"     — a human is writing to \(me) personally; a reply is plausibly owed.
+                             Examples: a coworker asking a question, a client following up, an intro request.
+          • "heads_up"     — automated BUT \(me) should know. Surfaces prominently in the brief, never in the queue.
+                             Examples: a pending bill, a payment failure, a security alert, a contract about to expire,
+                             a flight delay, a deadline reminder, an account-suspension warning.
+          • "notification" — automated and low-priority. Quietly filed; \(me) won't reply.
+                             Examples: GitHub PR / Jira / Linear / Slack digest emails, newsletters, marketing,
+                             receipts for routine purchases, calendar event reminders, "your weekly summary" mail,
+                             social-media notifications, automated CI failures from a side project.
+
+        Stakes rule (within whichever category): high = money, legal, time-sensitive, key relationships;
+        medium = work-relevant but not urgent; low = informational only.
+
+        Voice rules for "draft" (personal only): warm, direct, concise, no corporate fluff.
+        Sign off "— M" unless context demands more formal. Preserve specifics (times, names, decisions).
+        Invent nothing — if a detail isn't in the thread, leave a placeholder or ask.
+
+        \(automatedHint)
+
         Return ONLY valid JSON. No prose, no markdown, no code fences.
         """
         let user = """

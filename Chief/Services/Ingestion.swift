@@ -87,7 +87,10 @@ struct Ingestion {
                 handled.append(HandledItem(icon: "tray.and.arrow.up",
                                            text: "Sent reply on \"\(first.subject.trimSubject().truncated(40))\""))
             } else {
-                // Last message is incoming → an open obligation.
+                // Last message is incoming → an open thread.
+                // Step 1: heuristic — is this automated/bulk mail?
+                let automated = isAutomated(messages: messages)
+
                 let stakes = inferStakes(messages: messages, subject: first.subject)
                 let summary = "Last message from \(last.fromName.shortFirst()) · \(relativeHumanDays(hours: now.timeIntervalSince(last.date) / 3600))"
                 let context = buildContext(messages: messages, myEmail: myEmail)
@@ -98,8 +101,12 @@ struct Ingestion {
                 let draft = Draft(
                     to: participants,
                     subject: replySubject(for: first.subject),
-                    body: ""    // populated when the user opens voice reply or review
+                    body: ""
                 )
+
+                // Default: personal / needsYou. Automated mail gets pre-classified out of the Queue.
+                let initialCategory: ObligationCategory = automated ? .notification : .personal
+                let initialState: ObligationState = automated ? .watching : .needsYou
 
                 let ob = Obligation(
                     id: UUID(),
@@ -107,7 +114,8 @@ struct Ingestion {
                     summary: summary,
                     context: context,
                     stakes: stakes,
-                    state: .needsYou,
+                    state: initialState,
+                    category: initialCategory,
                     recommendation: nil,
                     draft: draft,
                     participants: participants,
@@ -120,20 +128,22 @@ struct Ingestion {
                 )
                 obligations.append(ob)
 
-                // "You owe" entry
-                let hoursOld = now.timeIntervalSince(last.date) / 3600
-                ledger.append(LedgerEntry(
-                    id: UUID(),
-                    direction: .youOwe,
-                    person: participants.first ?? Self.personFromEmail(last.fromEmail),
-                    title: "\(participants.first?.name.shortFirst() ?? last.fromName.shortFirst()) — \(first.subject.trimSubject().truncated(40))",
-                    detail: "Asked \(relativeHumanDays(hours: hoursOld))",
-                    isWarning: hoursOld > 72,
-                    hasDraft: false,
-                    actionLabel: "Review",
-                    dueDate: nil,
-                    openedAt: last.date
-                ))
+                // Only personal threads get a ledger "you owe" entry — we don't owe Stripe a reply.
+                if !automated {
+                    let hoursOld = now.timeIntervalSince(last.date) / 3600
+                    ledger.append(LedgerEntry(
+                        id: UUID(),
+                        direction: .youOwe,
+                        person: participants.first ?? Self.personFromEmail(last.fromEmail),
+                        title: "\(participants.first?.name.shortFirst() ?? last.fromName.shortFirst()) — \(first.subject.trimSubject().truncated(40))",
+                        detail: "Asked \(relativeHumanDays(hours: hoursOld))",
+                        isWarning: hoursOld > 72,
+                        hasDraft: false,
+                        actionLabel: "Review",
+                        dueDate: nil,
+                        openedAt: last.date
+                    ))
+                }
             }
         }
 
@@ -163,13 +173,22 @@ struct Ingestion {
         let batchSize = 4
         var enriched = obligations
         var i = 0
+
+        // Pre-build the automated hint per obligation from the raw thread.
+        // We use the heuristic result we already computed during construction:
+        // anything that ingested as .notification was flagged by isAutomated.
+        let automatedSet: Set<UUID> = Set(obligations
+            .filter { $0.category == .notification }
+            .map { $0.id })
+
         while i < enriched.count {
             let end = min(i + batchSize, enriched.count)
             let slice = Array(enriched[i..<end])
 
             let results: [(UUID, ThreadAnalysis?)] = await withTaskGroup(of: (UUID, ThreadAnalysis?).self) { group in
                 for ob in slice {
-                    guard ob.state == .needsYou else {
+                    // Skip already-handled (outbound) threads.
+                    guard ob.state != .handled else {
                         group.addTask { (ob.id, nil) }
                         continue
                     }
@@ -183,7 +202,8 @@ struct Ingestion {
                             )
                         },
                         myName: myName,
-                        myEmail: myEmail
+                        myEmail: myEmail,
+                        likelyAutomated: automatedSet.contains(ob.id)
                     )
                     let provider = llm
                     group.addTask {
@@ -200,6 +220,13 @@ struct Ingestion {
                 guard let analysis,
                       let idx = enriched.firstIndex(where: { $0.id == id }) else { continue }
                 enriched[idx].stakes = analysis.stakesDomain
+                // LLM verdict on category overrides the heuristic (promotes Stripe payment-failed
+                // from .notification → .headsUp; demotes a chatty list owner from .personal → .notification).
+                enriched[idx].category = analysis.categoryDomain
+                // State follows category: personal stays as-is (needsYou); automated -> watching.
+                if analysis.categoryDomain != .personal {
+                    enriched[idx].state = .watching
+                }
                 if !analysis.recommendation.isEmpty {
                     enriched[idx].recommendation = analysis.recommendation
                 }
@@ -232,6 +259,29 @@ struct Ingestion {
             people.append(Self.personFrom(name: m.fromName, email: m.fromEmail))
         }
         return people
+    }
+
+    /// Header-driven automation detection. Anything matching skips the Queue.
+    /// - `List-Unsubscribe` / `List-Id` headers — RFC 8058, present on essentially all bulk mail
+    /// - `Auto-Submitted: auto-generated|auto-replied` — RFC 3834
+    /// - `Precedence: bulk|list|junk` — historical mailing-list / marketing convention
+    /// - sender pattern noreply / no-reply / notifications / mailer-daemon / donotreply
+    private func isAutomated(messages: [ParsedMessage]) -> Bool {
+        for m in messages where !m.isFromMe {
+            if m.hasListUnsubscribe { return true }
+            if let auto = m.autoSubmitted?.lowercased(), auto.contains("auto-") { return true }
+            if let p = m.precedence?.lowercased(),
+               ["bulk", "list", "junk"].contains(p) { return true }
+            let local = m.fromEmail.split(separator: "@").first.map(String.init)?.lowercased() ?? ""
+            if local.contains("noreply") || local.contains("no-reply")
+                || local.contains("donotreply") || local.contains("do-not-reply")
+                || local.contains("notifications") || local == "mailer-daemon"
+                || local.hasPrefix("notify") || local.hasPrefix("alerts")
+                || local.hasPrefix("billing") || local.hasPrefix("invoices") {
+                return true
+            }
+        }
+        return false
     }
 
     private func inferStakes(messages: [ParsedMessage], subject: String) -> Stakes {

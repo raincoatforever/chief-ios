@@ -24,8 +24,9 @@ struct BriefView: View {
                     .padding(.bottom, 24)
 
                 needsRow
-                draftedRow
-                handledRow
+                if state.headsUpCount > 0 { headsUpRow }
+                if state.draftedCount > 0 { draftedRow }
+                filedRow
                 ledgerNudge
             }
             .padding(.horizontal, 20)
@@ -161,29 +162,110 @@ struct BriefView: View {
         }
     }
 
-    private var handledRow: some View {
+    private var headsUpRow: some View {
         Button {
+            // tap → open the first heads-up item's thread (or just expand later)
+            if let first = state.headsUpObligations.first {
+                state.activeSheet = .threadDetail(first)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    LabelStyleText(text: "Heads up · automated", dot: ChiefColors.signal)
+                    Spacer()
+                    Text("\(state.headsUpCount)")
+                        .font(ChiefFont.sans(10, weight: .heavy))
+                        .tracking(0.5)
+                        .foregroundStyle(ChiefColors.signal)
+                }
+                ForEach(state.headsUpObligations.prefix(3)) { ob in
+                    HStack(spacing: 9) {
+                        Image(systemName: iconFor(headsUp: ob))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(ChiefColors.signal)
+                            .frame(width: 18)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(ob.title)
+                                .font(ChiefFont.sans(13, weight: .semibold))
+                                .foregroundStyle(ChiefColors.ink)
+                                .lineLimit(1)
+                            if let rec = ob.recommendation, !rec.isEmpty {
+                                Text(rec)
+                                    .font(ChiefFont.sans(11.5))
+                                    .foregroundStyle(ChiefColors.inkSoft)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            } else {
+                                Text(ob.participants.first?.name ?? ob.summary)
+                                    .font(ChiefFont.sans(11.5))
+                                    .foregroundStyle(ChiefColors.inkFaint)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                if state.headsUpCount > 3 {
+                    Text("+ \(state.headsUpCount - 3) more")
+                        .font(ChiefFont.sans(11.5, weight: .semibold))
+                        .foregroundStyle(ChiefColors.signal)
+                }
+            }
+            .chiefCard(highlighted: true)
+        }
+        .buttonStyle(.plain)
+        .padding(.bottom, 11)
+    }
+
+    private var filedRow: some View {
+        let liveCount = state.notificationCount
+        let seedCount = state.handled.count
+        let total = liveCount + seedCount
+        let titleText: String = state.dataSource == .gmail ? "Filed for you · quiet" : "Handled while you slept"
+        let isExpanded = handledOpen
+
+        return Button {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
                 handledOpen.toggle()
             }
         } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    LabelStyleText(text: "Handled while you slept", dot: ChiefColors.inkFaint)
+                    LabelStyleText(text: titleText, dot: ChiefColors.inkFaint)
                     Spacer()
-                    Text("\(state.handled.count)")
+                    Text("\(total)")
                         .font(ChiefFont.sans(10, weight: .heavy))
                         .tracking(0.5)
                         .foregroundStyle(ChiefColors.inkFaint)
                 }
-                if handledOpen {
+                if isExpanded {
                     VStack(spacing: 0) {
+                        // Live notifications first
+                        ForEach(state.notificationObligations.prefix(6)) { ob in
+                            HStack(spacing: 9) {
+                                Image(systemName: iconFor(notification: ob))
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(ChiefColors.inkFaint)
+                                    .frame(width: 14)
+                                Text(ob.title)
+                                    .font(ChiefFont.sans(12.5))
+                                    .foregroundStyle(ChiefColors.inkSoft)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.vertical, 7)
+                            .overlay(alignment: .top) {
+                                Rectangle().fill(ChiefColors.lineSoft).frame(height: 1)
+                            }
+                        }
+                        // Seed items (preview mode)
                         ForEach(state.handled) { item in
                             HStack(spacing: 9) {
                                 Image(systemName: item.icon)
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundStyle(ChiefColors.accent)
-                                    .frame(width: 13, height: 13)
+                                    .frame(width: 14)
                                 Text(item.text)
                                     .font(ChiefFont.sans(12.5))
                                     .foregroundStyle(ChiefColors.inkSoft)
@@ -197,7 +279,7 @@ struct BriefView: View {
                     }
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                Text(handledOpen ? "That’s everything from overnight." : "Tap to see what I did →")
+                Text(filedHint(expanded: isExpanded, total: total))
                     .font(ChiefFont.rowSub)
                     .foregroundStyle(ChiefColors.inkFaint)
             }
@@ -205,6 +287,33 @@ struct BriefView: View {
         }
         .buttonStyle(.plain)
         .padding(.bottom, 11)
+    }
+
+    private func filedHint(expanded: Bool, total: Int) -> String {
+        if total == 0 { return "Nothing to file." }
+        if expanded { return "That’s everything Chief filed." }
+        return "Tap to see what I filed →"
+    }
+
+    /// Pick a roughly-fitting SF Symbol for a heads-up item based on title/sender keywords.
+    private func iconFor(headsUp ob: Obligation) -> String {
+        let s = (ob.title + " " + (ob.participants.first?.email ?? "")).lowercased()
+        if s.contains("invoice") || s.contains("bill") || s.contains("payment") || s.contains("stripe") { return "creditcard" }
+        if s.contains("security") || s.contains("verify") || s.contains("login") || s.contains("password") { return "lock.shield" }
+        if s.contains("expir") || s.contains("renew") || s.contains("deadline") || s.contains("due") { return "clock.badge.exclamationmark" }
+        if s.contains("flight") || s.contains("delay") || s.contains("travel") { return "airplane" }
+        return "exclamationmark.circle"
+    }
+
+    private func iconFor(notification ob: Obligation) -> String {
+        let s = (ob.title + " " + (ob.participants.first?.email ?? "")).lowercased()
+        if s.contains("github") || s.contains("gitlab") || s.contains("bitbucket") { return "chevron.left.forwardslash.chevron.right" }
+        if s.contains("jira") || s.contains("linear") || s.contains("asana") || s.contains("notion") { return "checklist" }
+        if s.contains("newsletter") || s.contains("digest") || s.contains("weekly") { return "newspaper" }
+        if s.contains("slack") || s.contains("discord") { return "bubble.left.and.bubble.right" }
+        if s.contains("calendar") || s.contains("invite") || s.contains("meeting") { return "calendar" }
+        if s.contains("receipt") || s.contains("order") { return "doc.text" }
+        return "tray"
     }
 
     private var ledgerNudge: some View {
