@@ -29,8 +29,11 @@ struct DecisionCard: View {
                     .padding(.bottom, 13)
             }
 
-            if let draft = obligation.draft {
+            if let draft = obligation.draft, !draft.body.isEmpty {
                 draftView(draft)
+                    .padding(.bottom, 16)
+            } else {
+                openThreadButton
                     .padding(.bottom, 16)
             }
 
@@ -116,17 +119,73 @@ struct DecisionCard: View {
         }
     }
 
+    private func voiceContextForReply() -> VoiceReplyContext {
+        // Preview obligation (no Gmail thread) keeps the demo board scenario verbatim.
+        if obligation.gmailThreadID == nil {
+            return VoiceReplyContext(
+                label: "Replying to · the board slot",
+                promptContext: "Replying to the board about a scheduling conflict. Thursday 2pm clashes with her investor 1:1; Friday 10am is the only time all five board members are free.",
+                sampleRough: "okay tell them thursday at two doesn’t work for me, friday ten is good for everyone so let’s just do that, go ahead and send the invite, thanks all",
+                fallback: obligation.draft?.body ?? "Friday at 10 works for everyone — I’ll send the invite. — M",
+                recipient: "the board",
+                obligationID: obligation.id
+            )
+        }
+
+        // Live Gmail obligation: build context from the actual thread.
+        let recipientName = obligation.participants.first?.name.split(separator: " ").first.map(String.init)
+            ?? obligation.participants.first?.email
+            ?? "them"
+        let lastInbound = obligation.messages.last?.body ?? obligation.context ?? ""
+        let trimmedLast = String(lastInbound.prefix(420))
+
+        let promptCtx = """
+        Replying to \(recipientName) on the email subject "\(obligation.title)".
+        The thread so far:
+        \(trimmedLast)
+        """
+
+        return VoiceReplyContext(
+            label: "Replying to · \(obligation.title)",
+            promptContext: promptCtx,
+            sampleRough: "say it however it comes out — Chief will polish",
+            fallback: "Got your note — let me think on it and circle back. — M",
+            recipient: recipientName,
+            obligationID: obligation.id
+        )
+    }
+
+    private var openThreadButton: some View {
+        Button {
+            state.activeSheet = .threadDetail(obligation)
+        } label: {
+            HStack {
+                Image(systemName: "tray.full")
+                    .font(.system(size: 13))
+                Text("Open thread")
+                    .font(ChiefFont.sans(13, weight: .semibold))
+                Spacer()
+                Chevron()
+            }
+            .foregroundStyle(ChiefColors.inkSoft)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(ChiefColors.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(ChiefColors.line, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
     private var replyActions: some View {
         VStack(spacing: 11) {
             MicButton(title: "Reply by voice") {
-                state.activeSheet = .voiceReply(.init(
-                    label: "Replying to · the board slot",
-                    promptContext: "Replying to the board about a scheduling conflict. Thursday 2pm clashes with her investor 1:1; Friday 10am is the only time all five board members are free. Recipients: Lena (chair), Marcus, Priya and two others.",
-                    sampleRough: "okay tell them thursday at two doesn’t work for me, friday ten is good for everyone so let’s just do that, go ahead and send the invite, thanks all",
-                    fallback: obligation.draft?.body ?? "Friday at 10 works for everyone — I’ll send the invite. — M",
-                    recipient: "the board",
-                    obligationID: obligation.id
-                ))
+                state.activeSheet = .voiceReply(voiceContextForReply())
             }
             HStack(spacing: 16) {
                 Button {

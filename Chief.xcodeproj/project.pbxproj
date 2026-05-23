@@ -14,6 +14,7 @@
 		21D15C7F9EC74F2F59DFCE5A /* LedgerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59C330770F3BF0716B76B1D2 /* LedgerView.swift */; };
 		2AD98A3F7A1F1A229E3BAC28 /* ReviewDraftSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD95C14AD83BBE748A579F4C /* ReviewDraftSheet.swift */; };
 		3534D90F9246AFB6F50A9BB9 /* ChiefTabBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 302D37E5A12521EF8A922DDB /* ChiefTabBar.swift */; };
+		3ABAA28E394F90079876604A /* AccountCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5F754802FBB8A937981606C /* AccountCard.swift */; };
 		3F68EE9CF26336F8A19D4943 /* ChiefColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1B56EB5C803E0E65D02A665 /* ChiefColors.swift */; };
 		4817793B84034AA151798539 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C633F84D9753BD7B6484A0 /* RootView.swift */; };
 		561686850A2637B029184C7C /* BriefView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C616625ED614E4EAD94027B3 /* BriefView.swift */; };
@@ -22,10 +23,13 @@
 		7C246BA73285BD9AC98AB661 /* VoiceReplySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C001ED19664044F259B5EBD /* VoiceReplySheet.swift */; };
 		80F7A5F68FA48F029894DF5C /* Confetti.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C38FDBD8B248C4187AD50AE /* Confetti.swift */; };
 		8620A279D66F1A8BCA9C85B0 /* MicButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 113BC72B6913D1168880A522 /* MicButton.swift */; };
+		86F35A7DD054B535F30CEF2E /* Ingestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28F529F1DDAABF4A84F953DE /* Ingestion.swift */; };
 		8B888CCBA667D09B76C35009 /* MiniDraftRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 508F601B21E67719C873E42F /* MiniDraftRow.swift */; };
 		8FF8E1B663485325B6B788BA /* ClearStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9925EDA75F26E9F7CDD5BD /* ClearStateView.swift */; };
 		96723292E8777E9A3C53B6A6 /* ThreadDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA4AA73F2141B5E1E099E09A /* ThreadDetailSheet.swift */; };
 		9CAB6DF801365CDE5D323755 /* SeedData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D4BCE5593DAC9B5FC649722 /* SeedData.swift */; };
+		9E4017653B904F9D3D557678 /* ConnectGmailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F372D987D3730DB4EE4CA57B /* ConnectGmailView.swift */; };
+		A39E0F1BBE149890355CEED7 /* GoogleAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2202DF783EAEC0F424F8B3D /* GoogleAuth.swift */; };
 		A5D83C082A6BDF99BB68CDBE /* Toast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324E6B40CC7DC5770E6EB238 /* Toast.swift */; };
 		A605143422B5F7857590386E /* QueueView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DB37E564517271EDC6BB7CA /* QueueView.swift */; };
 		B283390136D9E3C429BC07CA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 835BA2642237C12396AF966F /* Assets.xcassets */; };
@@ -33,12 +37,16 @@
 		BA25ACCE36C834E710E5DAF4 /* KeychainService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A6A4A0E00C164BA098EE81 /* KeychainService.swift */; };
 		BED380267A381A8EF081EF9F /* Domain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E9ECEA0D412A8C3E3FE98D1 /* Domain.swift */; };
 		C52E0AD4E815598FA8E33874 /* AnthropicLLMProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C4CDAF4DB1441DF924513CE /* AnthropicLLMProvider.swift */; };
+		CB5A6B6137CABDF06F660C09 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = C6A364551005D7700114A14F /* GoogleSignInSwift */; };
+		CBB3056D71AA0684092DE836 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 930492F9406DB26A8B14D47D /* GoogleSignIn */; };
 		D06A919663E95068E7DC6165 /* LLMProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC34004B1D569034645E8AEE /* LLMProvider.swift */; };
+		D34ED4CA762C36AA9D40DE6F /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = A96A9B5178729F92F99509D8 /* Config.swift */; };
 		DB0DB3990E493F8A9D6655B1 /* ChiefApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F0AB57E6A06D0CE46A1EDF /* ChiefApp.swift */; };
 		E52C5D4BCF9DFEC3639B4E7A /* Chevron.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0BB769C9675F2B6B82CF7BE /* Chevron.swift */; };
 		E8CCB38EA9B0681FB3AF9DB4 /* ScreenHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F669B31C273F0533B0D978CE /* ScreenHeader.swift */; };
 		EAF8578D2EE95C7A4DCC5288 /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8DD732A82CF303C3668AE4 /* SpeechRecognizer.swift */; };
 		EE2ACBFF735965E3B0DF9C25 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D53E820C12BA842A6787E78 /* AppState.swift */; };
+		F11AC2AE2C5537091FE2F39F /* GmailClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AED3765C4C3B2397A390CF3 /* GmailClient.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -46,6 +54,7 @@
 		158F1158A8F8A2B56A679D81 /* ChiefTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChiefTypography.swift; sourceTree = "<group>"; };
 		1D6A192ECED22269F20E34D0 /* Card.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Card.swift; sourceTree = "<group>"; };
 		22C633F84D9753BD7B6484A0 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		28F529F1DDAABF4A84F953DE /* Ingestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ingestion.swift; sourceTree = "<group>"; };
 		2B5FF6B70554B52D5C021A66 /* ChiefAnimations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChiefAnimations.swift; sourceTree = "<group>"; };
 		2D53E820C12BA842A6787E78 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		302D37E5A12521EF8A922DDB /* ChiefTabBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChiefTabBar.swift; sourceTree = "<group>"; };
@@ -58,6 +67,7 @@
 		47F0AB57E6A06D0CE46A1EDF /* ChiefApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChiefApp.swift; sourceTree = "<group>"; };
 		508F601B21E67719C873E42F /* MiniDraftRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniDraftRow.swift; sourceTree = "<group>"; };
 		59C330770F3BF0716B76B1D2 /* LedgerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerView.swift; sourceTree = "<group>"; };
+		5AED3765C4C3B2397A390CF3 /* GmailClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GmailClient.swift; sourceTree = "<group>"; };
 		5D4BCE5593DAC9B5FC649722 /* SeedData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedData.swift; sourceTree = "<group>"; };
 		6C38FDBD8B248C4187AD50AE /* Confetti.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Confetti.swift; sourceTree = "<group>"; };
 		6E9ECEA0D412A8C3E3FE98D1 /* Domain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain.swift; sourceTree = "<group>"; };
@@ -66,6 +76,8 @@
 		94A62E699BF066D442BE4C0B /* SnoozeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnoozeSheet.swift; sourceTree = "<group>"; };
 		9DB37E564517271EDC6BB7CA /* QueueView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueView.swift; sourceTree = "<group>"; };
 		A5C70981CDB1C5A4973AFE63 /* BrainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrainView.swift; sourceTree = "<group>"; };
+		A5F754802FBB8A937981606C /* AccountCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountCard.swift; sourceTree = "<group>"; };
+		A96A9B5178729F92F99509D8 /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
 		AB9925EDA75F26E9F7CDD5BD /* ClearStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClearStateView.swift; sourceTree = "<group>"; };
 		B0BB769C9675F2B6B82CF7BE /* Chevron.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Chevron.swift; sourceTree = "<group>"; };
 		B1B56EB5C803E0E65D02A665 /* ChiefColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChiefColors.swift; sourceTree = "<group>"; };
@@ -73,9 +85,23 @@
 		CC34004B1D569034645E8AEE /* LLMProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMProvider.swift; sourceTree = "<group>"; };
 		D3A6A4A0E00C164BA098EE81 /* KeychainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainService.swift; sourceTree = "<group>"; };
 		DD95C14AD83BBE748A579F4C /* ReviewDraftSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDraftSheet.swift; sourceTree = "<group>"; };
+		E2202DF783EAEC0F424F8B3D /* GoogleAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleAuth.swift; sourceTree = "<group>"; };
+		F372D987D3730DB4EE4CA57B /* ConnectGmailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectGmailView.swift; sourceTree = "<group>"; };
 		F669B31C273F0533B0D978CE /* ScreenHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenHeader.swift; sourceTree = "<group>"; };
 		FA4AA73F2141B5E1E099E09A /* ThreadDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadDetailSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2F26DE1E5CB4F030140C90D5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CBB3056D71AA0684092DE836 /* GoogleSignIn in Frameworks */,
+				CB5A6B6137CABDF06F660C09 /* GoogleSignInSwift in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		0818E8FCFED30082B3BA5C3B = {
@@ -120,6 +146,7 @@
 				0A06793FBAFF0522C80CF7F2 /* Brief */,
 				BD063E854DCDC66484331858 /* Components */,
 				262E8BABB4A817315B370D19 /* Ledger */,
+				FE50EEE486B0343A05BD18B3 /* Onboarding */,
 				E250F222C1A78921E5F72006 /* Queue */,
 				B582F3ABE37931AD72463BB9 /* Root */,
 				092039CF65AB05347F6C0D8E /* Sheets */,
@@ -133,6 +160,7 @@
 			children = (
 				2D53E820C12BA842A6787E78 /* AppState.swift */,
 				47F0AB57E6A06D0CE46A1EDF /* ChiefApp.swift */,
+				A96A9B5178729F92F99509D8 /* Config.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -180,6 +208,7 @@
 		780CF7D5A1329EBE876AEBB4 /* Brain */ = {
 			isa = PBXGroup;
 			children = (
+				A5F754802FBB8A937981606C /* AccountCard.swift */,
 				A5C70981CDB1C5A4973AFE63 /* BrainView.swift */,
 			);
 			path = Brain;
@@ -238,11 +267,22 @@
 			isa = PBXGroup;
 			children = (
 				3C4CDAF4DB1441DF924513CE /* AnthropicLLMProvider.swift */,
+				5AED3765C4C3B2397A390CF3 /* GmailClient.swift */,
+				E2202DF783EAEC0F424F8B3D /* GoogleAuth.swift */,
+				28F529F1DDAABF4A84F953DE /* Ingestion.swift */,
 				D3A6A4A0E00C164BA098EE81 /* KeychainService.swift */,
 				CC34004B1D569034645E8AEE /* LLMProvider.swift */,
 				3C8DD732A82CF303C3668AE4 /* SpeechRecognizer.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		FE50EEE486B0343A05BD18B3 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				F372D987D3730DB4EE4CA57B /* ConnectGmailView.swift */,
+			);
+			path = Onboarding;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -254,6 +294,7 @@
 			buildPhases = (
 				AB783014A26432057CC6E6E7 /* Sources */,
 				3AB04673EDDA9011D500E7CC /* Resources */,
+				2F26DE1E5CB4F030140C90D5 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -261,6 +302,8 @@
 			);
 			name = Chief;
 			packageProductDependencies = (
+				930492F9406DB26A8B14D47D /* GoogleSignIn */,
+				C6A364551005D7700114A14F /* GoogleSignInSwift */,
 			);
 			productName = Chief;
 			productReference = 41973DB8E17A687B7BE1D751 /* Chief.app */;
@@ -290,6 +333,9 @@
 			);
 			mainGroup = 0818E8FCFED30082B3BA5C3B;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D3CF37C6598F635CBCC68032 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B38E344CDDFAEA8DF152F882 /* Products */;
 			projectDirPath = "";
@@ -316,6 +362,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3ABAA28E394F90079876604A /* AccountCard.swift in Sources */,
 				C52E0AD4E815598FA8E33874 /* AnthropicLLMProvider.swift in Sources */,
 				EE2ACBFF735965E3B0DF9C25 /* AppState.swift in Sources */,
 				0ED7C32AE7FB6529DA2F5CD4 /* BrainView.swift in Sources */,
@@ -329,8 +376,13 @@
 				094625F5C02D81E8FB315BAC /* ChiefTypography.swift in Sources */,
 				8FF8E1B663485325B6B788BA /* ClearStateView.swift in Sources */,
 				80F7A5F68FA48F029894DF5C /* Confetti.swift in Sources */,
+				D34ED4CA762C36AA9D40DE6F /* Config.swift in Sources */,
+				9E4017653B904F9D3D557678 /* ConnectGmailView.swift in Sources */,
 				128D86CA84106DB6C60FEE19 /* DecisionCard.swift in Sources */,
 				BED380267A381A8EF081EF9F /* Domain.swift in Sources */,
+				F11AC2AE2C5537091FE2F39F /* GmailClient.swift in Sources */,
+				A39E0F1BBE149890355CEED7 /* GoogleAuth.swift in Sources */,
+				86F35A7DD054B535F30CEF2E /* Ingestion.swift in Sources */,
 				BA25ACCE36C834E710E5DAF4 /* KeychainService.swift in Sources */,
 				D06A919663E95068E7DC6165 /* LLMProvider.swift in Sources */,
 				21D15C7F9EC74F2F59DFCE5A /* LedgerView.swift in Sources */,
@@ -548,6 +600,30 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D3CF37C6598F635CBCC68032 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		930492F9406DB26A8B14D47D /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D3CF37C6598F635CBCC68032 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+		C6A364551005D7700114A14F /* GoogleSignInSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D3CF37C6598F635CBCC68032 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignInSwift;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 33685ADD69319A344F60B07C /* Project object */;
 }

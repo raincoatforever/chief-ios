@@ -6,45 +6,54 @@ struct RootView: View {
     var body: some View {
         @Bindable var bindable = state
 
-        ZStack(alignment: .bottom) {
-            ChiefColors.paper.ignoresSafeArea()
+        ZStack {
+            if state.showOnboarding {
+                ConnectGmailView()
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else {
+                ZStack(alignment: .bottom) {
+                    ChiefColors.paper.ignoresSafeArea()
 
-            ZStack {
-                switch state.selectedTab {
-                case .brief:  BriefView()
-                case .queue:  QueueView()
-                case .ledger: LedgerView()
-                case .brain:  BrainView()
+                    ZStack {
+                        switch state.selectedTab {
+                        case .brief:  BriefView()
+                        case .queue:  QueueView()
+                        case .ledger: LedgerView()
+                        case .brain:  BrainView()
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .safeAreaInset(edge: .bottom) {
+                        ChiefTabBar(selected: $bindable.selectedTab,
+                                    queueBadge: state.needsYouCount > 0)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        FAB { showVoiceCompose() }
+                            .padding(.trailing, 18)
+                            .padding(.bottom, 96)
+                    }
+                    .overlay { ConfettiLayer(controller: state.confetti) }
+                    .toastOverlay($bindable.toast)
                 }
+                .sheet(item: $bindable.activeSheet) { sheet in
+                    sheetContent(for: sheet)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                        .presentationBackground(ChiefColors.paper)
+                }
+                .transition(.opacity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom) {
-                ChiefTabBar(selected: $bindable.selectedTab,
-                            queueBadge: state.needsYouCount > 0)
-            }
-            .overlay(alignment: .bottomTrailing) {
-                FAB { showVoiceCompose() }
-                    .padding(.trailing, 18)
-                    .padding(.bottom, 96)
-            }
-            .overlay { ConfettiLayer(controller: state.confetti) }
-            .toastOverlay($bindable.toast)
         }
-        .sheet(item: $bindable.activeSheet) { sheet in
-            sheetContent(for: sheet)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(ChiefColors.paper)
-        }
+        .animation(.easeOut(duration: 0.45), value: state.showOnboarding)
     }
 
     private func showVoiceCompose() {
         state.activeSheet = .voiceReply(.init(
-            label: "New message · to Devon",
-            promptContext: "Composing a fresh note to Devon, the product designer, who just sent over UI mockups for review.",
-            sampleRough: "hey let devon know the mockups look great, the queue screen especially, let's ship it, and ask if we can do the onboarding flow next week sometime",
-            fallback: "Hi Devon — the mockups look fantastic; the Queue screen especially nailed it. Let’s ship it. Could we line up the onboarding flow sometime next week? Happy to grab time whenever works for you. — Maya",
-            recipient: "Devon",
+            label: "New message",
+            promptContext: "Composing a fresh note from scratch — no thread context.",
+            sampleRough: "hey, just checking in — let's grab coffee next week, what works for you?",
+            fallback: "Hi — quick check-in. Want to grab coffee sometime next week? Let me know what works on your end. — M",
+            recipient: "—",
             obligationID: nil
         ))
     }

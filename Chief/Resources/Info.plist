@@ -48,5 +48,27 @@
     <string>Chief turns spoken replies into text on-device so it can polish them into a sendable email.</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>CFBundleURLName</key>
+            <string>app.chief.google</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <!--
+                  Replace the line below with your reversed Google OAuth iOS client ID:
+                    com.googleusercontent.apps.<NUMBERS>-<HASH>
+                  See Chief/App/Config.swift for the full walkthrough.
+                -->
+                <string>com.googleusercontent.apps.REVERSED_CLIENT_ID</string>
+            </array>
+        </dict>
+    </array>
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>com.google.gms.signin</string>
+    </array>
 </dict>
 </plist>

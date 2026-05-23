@@ -31,6 +31,11 @@ struct VoiceReplyContext: Equatable {
     let obligationID: UUID?
 }
 
+enum DataSource: Equatable {
+    case preview          // seeded mock data — onboarding not finished
+    case gmail            // live ingest from the signed-in Gmail account
+}
+
 @MainActor
 @Observable
 final class AppState {
@@ -45,6 +50,10 @@ final class AppState {
     var handled: [HandledItem]
     var ledger: [LedgerEntry]
     var closedToday: Int = 3
+    var dataSource: DataSource = .preview
+    var lastIngestAt: Date?
+    var ingestInFlight = false
+    var ingestError: String?
 
     // MARK: - Brain / settings
     var autonomy: AutonomyTier = .draft
@@ -55,7 +64,16 @@ final class AppState {
     // MARK: - Services
     let keychain = KeychainService()
     let speech = SpeechRecognizer()
+    let auth = GoogleAuth()
     var llm: LLMProvider
+
+    var isAuthenticated: Bool { auth.currentUser != nil }
+    var googleConfigured: Bool { Config.isGoogleConfigured }
+    /// First-run guard: show onboarding on launch unless the user has signed in
+    /// or explicitly skipped to the preview. Surfaces a clear "OAuth not configured"
+    /// banner when the developer hasn't filled in Config.swift yet.
+    var showOnboarding: Bool { !isAuthenticated && !skippedOnboarding }
+    var skippedOnboarding: Bool = false
 
     init() {
         let bo = SeedData.boardObligation
@@ -67,9 +85,10 @@ final class AppState {
         self.llm = MockLLMProvider()
         loadAPIKey()
 
-        // Optional launch arg for screenshots / deep-link previews:
+        // Launch args for screenshots / deep links:
         //   -initialTab brief|queue|ledger|brain
         //   -openVoice 1
+        //   -skipOnboarding 1
         let args = CommandLine.arguments
         if let idx = args.firstIndex(of: "-initialTab"), idx + 1 < args.count {
             switch args[idx + 1] {
@@ -80,6 +99,7 @@ final class AppState {
             default: break
             }
         }
+        if args.contains("-skipOnboarding") { skippedOnboarding = true }
         if args.contains("-openVoice") {
             selectedTab = .queue
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
@@ -104,20 +124,29 @@ final class AppState {
         if h < 12 { part = "Good morning" }
         else if h < 18 { part = "Good afternoon" }
         else { part = "Good evening" }
-        return "\(part), Maya."
+        let firstName = auth.currentUser?.givenName ?? "Maya"
+        return "\(part), \(firstName)."
     }
 
     var briefNarrative: AttributedString {
         let filed = handled.count
         let drafted = obligations.filter { $0.state == .drafted }.count
         let needs = obligations.filter { $0.state == .needsYou }.count
+        let inboxTotal = filed + drafted + needs
 
-        var s = AttributedString("Nine landed overnight. I filed ")
+        let opening: String
+        switch dataSource {
+        case .preview: opening = "Nine landed overnight."
+        case .gmail:
+            if inboxTotal == 0 { opening = "Inbox is quiet." }
+            else { opening = "\(spelled(inboxTotal).capitalized) landed since last check." }
+        }
+
+        var s = AttributedString(opening + " I filed ")
         s.foregroundColor = ChiefColors.bodySerif
-
         s += highlighted("\(spelled(filed))")
         s += plain(", drafted ")
-        s += highlighted("\(spelled(drafted)) replies")
+        s += highlighted("\(spelled(drafted)) repl\(drafted == 1 ? "y" : "ies")")
         s += plain(" in your voice, and there’s ")
         s += highlighted("\(spelled(needs)) thing\(needs == 1 ? "" : "s")")
         s += plain(needs == 0 ? " left for you." : " only you can decide.")
@@ -137,17 +166,18 @@ final class AppState {
         return a
     }
     private func spelled(_ n: Int) -> String {
-        ["zero","one","two","three","four","five","six","seven","eight","nine","ten"][min(n, 10)]
+        if n <= 10 { return ["zero","one","two","three","four","five","six","seven","eight","nine","ten"][n] }
+        return "\(n)"
     }
 
     var needsYouCount: Int { obligations.filter { $0.state == .needsYou }.count }
     var draftedCount: Int  { obligations.filter { $0.state == .drafted }.count }
     var primaryDecision: Obligation? { obligations.first { $0.state == .needsYou } }
     var draftedObligations: [Obligation] { obligations.filter { $0.state == .drafted } }
-    var owedToYou: [LedgerEntry] { ledger.filter { $0.direction == .owedToYou } }
-    var youOwe: [LedgerEntry] { ledger.filter { $0.direction == .youOwe } }
+    var owedToYou: [LedgerEntry] { ledger.filter { $0.direction == .owedToYou && !$0.closed } }
+    var youOwe: [LedgerEntry]    { ledger.filter { $0.direction == .youOwe && !$0.closed } }
 
-    // MARK: - Actions
+    // MARK: - Toasts / celebration
 
     func showToast(_ text: String, check: Bool = false) {
         toast = ToastMessage(text: text, check: check)
@@ -158,29 +188,69 @@ final class AppState {
         showToast(text, check: true)
     }
 
+    // MARK: - Send paths
+
+    /// Send the decision reply. If backed by Gmail, hits gmail.send and threads against the original.
+    /// Otherwise updates local mock state.
     func sendDecisionReply(_ obligationID: UUID, body: String) {
         guard let idx = obligations.firstIndex(where: { $0.id == obligationID }) else { return }
-        withAnimation(ChiefAnim.decision) {
-            obligations[idx].state = .handled
+        let ob = obligations[idx]
+
+        Task { [weak self] in
+            guard let self else { return }
+            await self.performSend(obligation: ob, body: body, successToast: ob.gmailThreadID == nil ? "Booked Friday 10:00 — invite sent" : "Reply sent")
         }
-        // also close on the ledger if a matching entry exists
-        if let lidx = ledger.firstIndex(where: { $0.person == obligations[idx].participants.first }) {
-            closeLedger(ledger[lidx].id)
-        }
-        celebrate("Booked Friday 10:00 — invite sent")
     }
 
     func sendDraftedObligation(_ obligationID: UUID, body: String? = nil) {
         guard let idx = obligations.firstIndex(where: { $0.id == obligationID }) else { return }
-        let recipient = obligations[idx].participants.first?.name.split(separator: " ").first.map(String.init) ?? "them"
-        if let body, var d = obligations[idx].draft { d.body = body; obligations[idx].draft = d }
+        let ob = obligations[idx]
+        let send = body ?? ob.draft?.body ?? ""
+
+        Task { [weak self] in
+            guard let self else { return }
+            let recipient = ob.participants.first?.name.split(separator: " ").first.map(String.init) ?? "them"
+            await self.performSend(obligation: ob, body: send, successToast: "Sent to \(recipient)")
+        }
+    }
+
+    private func performSend(obligation: Obligation, body: String, successToast: String) async {
+        // Live path: real Gmail send
+        if let threadID = obligation.gmailThreadID, isAuthenticated {
+            do {
+                let client = GmailClient(accessTokenProvider: { try await self.auth.freshAccessToken() })
+                _ = try await client.send(
+                    to: obligation.recipientEmails.isEmpty
+                        ? obligation.participants.compactMap { $0.email }
+                        : obligation.recipientEmails,
+                    from: auth.currentUser?.email ?? "",
+                    subject: obligation.draft?.subject ?? "Re: " + obligation.title,
+                    body: body,
+                    inReplyTo: obligation.inReplyToHeader,
+                    references: obligation.referencesHeader,
+                    threadId: threadID
+                )
+                await markHandled(obligation.id, toast: successToast)
+                // Re-ingest soon so the thread reflects the new state
+                Task { try? await self.refreshGmail() }
+            } catch {
+                showToast("Send failed: \(error.localizedDescription)")
+            }
+            return
+        }
+        // Preview path: local mock state
+        await markHandled(obligation.id, toast: successToast)
+    }
+
+    private func markHandled(_ id: UUID, toast: String) async {
+        guard let idx = obligations.firstIndex(where: { $0.id == id }) else { return }
         withAnimation(ChiefAnim.decision) {
             obligations[idx].state = .handled
         }
-        if let lidx = ledger.firstIndex(where: { $0.direction == .youOwe && $0.person == obligations[idx].participants.first }) {
+        if let lidx = ledger.firstIndex(where: { $0.person == obligations[idx].participants.first }) {
             closeLedger(ledger[lidx].id)
         }
-        celebrate("Sent to \(recipient)", count: 10)
+        celebrate(toast)
     }
 
     func chaseLedger(_ id: UUID) {
@@ -198,7 +268,6 @@ final class AppState {
             ledger[idx].closed = true
             ledger[idx].actionLabel = "Done"
         }
-        // animate strikethrough + remove after delay
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 650_000_000)
             withAnimation(.easeOut(duration: 0.45)) {
@@ -206,6 +275,54 @@ final class AppState {
                 closedToday += 1
             }
         }
+    }
+
+    // MARK: - Auth + ingest
+
+    func bootstrap() async {
+        await auth.restorePreviousSignInIfAvailable()
+        if isAuthenticated {
+            try? await refreshGmail()
+        }
+    }
+
+    func signIn() async {
+        do {
+            try await auth.signIn()
+            try await refreshGmail()
+        } catch {
+            ingestError = error.localizedDescription
+            showToast(error.localizedDescription)
+        }
+    }
+
+    func signOut() {
+        auth.signOut()
+        // Drop back to seeded preview data so the UI never looks broken.
+        dataSource = .preview
+        obligations = [SeedData.boardObligation, SeedData.devonObligation, SeedData.landlordObligation]
+        ledger = SeedData.ledger
+        handled = SeedData.handledItems
+        showToast("Signed out", check: true)
+    }
+
+    func refreshGmail() async throws {
+        guard isAuthenticated else { return }
+        ingestInFlight = true
+        defer { ingestInFlight = false }
+
+        let client = GmailClient(accessTokenProvider: { try await self.auth.freshAccessToken() })
+        let ingest = Ingestion(gmail: client, myEmail: auth.currentUser?.email)
+        let result = try await ingest.run(maxThreads: 25)
+
+        withAnimation(.easeOut(duration: 0.4)) {
+            obligations = result.obligations
+            ledger = result.ledger
+            handled = result.handled
+            dataSource = .gmail
+        }
+        lastIngestAt = Date()
+        ingestError = nil
     }
 
     // MARK: - API key

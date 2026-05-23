@@ -50,6 +50,12 @@ struct Obligation: Identifiable, Hashable {
     var participants: [Person]
     var messages: [Message]
     var createdAt: Date
+
+    // --- Gmail-backed fields. Empty/nil for seeded preview data. ---
+    var gmailThreadID: String? = nil
+    var inReplyToHeader: String? = nil
+    var referencesHeader: String? = nil
+    var recipientEmails: [String] = []
 }
 
 struct LedgerEntry: Identifiable, Hashable {

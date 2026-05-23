@@ -131,11 +131,11 @@ struct BriefView: View {
                 }
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Replies ready for Devon & the landlord")
+                        Text(draftedTitle)
                             .font(ChiefFont.rowTitle)
                             .tracking(-0.15)
                             .foregroundStyle(ChiefColors.ink)
-                        Text("Tap to read, tweak, or send.")
+                        Text(state.draftedCount == 0 ? "I’ll surface anything I draft." : "Tap to read, tweak, or send.")
                             .font(ChiefFont.rowSub)
                             .foregroundStyle(ChiefColors.inkSoft)
                     }
@@ -147,6 +147,18 @@ struct BriefView: View {
         }
         .buttonStyle(.plain)
         .padding(.bottom, 11)
+    }
+
+    private var draftedTitle: String {
+        let names = state.draftedObligations
+            .compactMap { $0.participants.first?.name.split(separator: " ").first.map(String.init) }
+            .prefix(2)
+        switch names.count {
+        case 0: return "No drafts waiting"
+        case 1: return "Reply ready for \(names[0])"
+        case 2: return "Replies ready for \(names[0]) & \(names[1])"
+        default: return "\(state.draftedCount) replies ready"
+        }
     }
 
     private var handledRow: some View {

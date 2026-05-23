@@ -11,6 +11,15 @@ struct BrainView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeader(title: "Chief’s brain", subtitle: "how much it does · what powers it")
 
+                Text("Account".uppercased())
+                    .font(ChiefFont.label)
+                    .tracking(2.0)
+                    .foregroundStyle(ChiefColors.inkFaint)
+                    .padding(.bottom, 8)
+
+                AccountCard()
+                    .padding(.bottom, 22)
+
                 Text("Autonomy — tap to set the dial".uppercased())
                     .font(ChiefFont.label)
                     .tracking(2.0)

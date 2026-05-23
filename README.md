@@ -2,100 +2,137 @@
 
 > Your first chief of staff. A voice-first email client that empties the inbox by default and only ever asks for your judgment on the things only you can decide.
 
-This repo is the SwiftUI implementation of the [Chief product spec](.vibe-attachments/c456f553-004a-4ed4-b61c-880fca8e4b15_chiefproductspec.md), shaped to match the [voice-first prototype](.vibe-attachments/ae49fbfb-57c0-4521-89e6-b478141320a4_chiefprototype.html).
+SwiftUI implementation of the [Chief product spec](.vibe-attachments/c456f553-004a-4ed4-b61c-880fca8e4b15_chiefproductspec.md), wired to **real Gmail via Google OAuth**.
+
+---
 
 ## Run it
 
 ```bash
-brew install xcodegen          # one-time
-xcodegen generate              # writes Chief.xcodeproj
-open Chief.xcodeproj           # build & run on any iOS 17+ simulator
+brew install xcodegen        # one-time
+xcodegen generate            # writes Chief.xcodeproj
+open Chief.xcodeproj         # build & run on any iOS 17+ simulator or device
 ```
 
-Or from the command line:
+> **Without Google OAuth set up the app still runs** — onboarding shows a clear "OAuth not configured" banner, and **"Preview the design without connecting"** drops you into the seeded mock data so you can explore every screen.
 
-```bash
-xcodebuild -project Chief.xcodeproj -scheme Chief \
-  -destination 'platform=iOS Simulator,name=iPhone 16 Pro' build
+## Connecting Gmail (real data)
+
+Google's OAuth requirements mean this is a one-time setup nobody can skip — but it's only fifteen minutes.
+
+### 1. Create the Google Cloud project
+
+1. Open [console.cloud.google.com](https://console.cloud.google.com) → top bar → **New Project** (or reuse one).
+2. **APIs & Services → Library** → search **Gmail API** → **Enable**.
+
+### 2. Configure the OAuth consent screen
+
+1. **APIs & Services → OAuth consent screen**.
+2. **User type:** External → Create.
+3. App info: app name `Chief (dev)`, your email as User support + Developer contact.
+4. **Scopes:** add
+   - `https://www.googleapis.com/auth/gmail.readonly`
+   - `https://www.googleapis.com/auth/gmail.send`
+5. **Test users:** add the Gmail account(s) you want to sign in with. Up to **100 testers** is fine without further review.
+
+> Both Gmail scopes are *restricted*. Going beyond test users (i.e. public launch) requires Google's **CASA assessment** — spec §10 calls this out as a multi-week gating item. Test mode covers all development.
+
+### 3. Create the iOS OAuth client
+
+1. **APIs & Services → Credentials → Create credentials → OAuth client ID**.
+2. **Application type:** iOS.
+3. **Bundle ID:** `app.chief.ios` (must match `project.yml`).
+4. Copy the client ID — looks like `123456-abcdefg.apps.googleusercontent.com`.
+
+### 4. Wire it into the app
+
+Open **`Chief/App/Config.swift`** and paste the client ID:
+
+```swift
+static let googleClientID: String = "123456-abcdefg.apps.googleusercontent.com"
 ```
 
-### Launch arguments (handy for screenshots / demos)
+Open **`Chief/Resources/Info.plist`** and replace the placeholder URL scheme with the **reversed** form (just swap the order of the two parts of the ID):
 
-| Flag | Effect |
+```xml
+<string>com.googleusercontent.apps.123456-abcdefg</string>
+```
+
+Rebuild. The onboarding's "Sign in with Google" button turns green; tapping it launches the real Google sign-in sheet.
+
+---
+
+## What works on real data
+
+After sign-in the app calls `gmail.googleapis.com/gmail/v1/users/me/threads` and rebuilds the four surfaces from your actual inbox:
+
+| Surface | Driven by |
 |---|---|
-| `-initialTab brief\|queue\|ledger\|brain` | Open straight to a tab |
-| `-openVoice 1` | Open the Queue and immediately present the voice reply sheet |
+| **Brief** | Live counts in the narrative; greeting uses your Google given-name |
+| **Queue** | Latest inbox threads where the last message is from someone else become decision cards; thread context + sender → AI polish prompt |
+| **Ledger** | Heuristic derivation: *Owed to you* = sent thread + no reply for 48h+; *You owe* = inbound thread + you haven't replied |
+| **Brain → Account** | Signed-in name/email, Refresh inbox, Sign out |
+| **Voice reply Send** | `gmail.send` with RFC822 MIME, threaded via `In-Reply-To` + `References` + `threadId` |
 
-## What ships in this build
+Sign out drops cleanly back to the seeded preview data, so the UI is never broken.
 
-All four surfaces from the prototype are live and interactive against a seeded mock store:
+## What's explicitly *not* in this build (spec §11)
 
-- **Brief** — time-aware greeting, narrative with accent-highlighted counts, expandable Handled list, ledger nudge, fresh-brief refresh animation, triple-tap wordmark easter egg
-- **Queue** — decision card (kick / title / context / recommendation / draft / Why-this sheet), mini drafted-and-waiting rows, breathing-sun Clear state with rotating copy after you resolve the last decision
-- **Ledger** — Owed-to-you / You-owe columns, Chase + Send actions, animated strikethrough + slide-out on close, live closed-loops counter
-- **Brain** — four-tier autonomy dial with live caption + trust note, provider/API-key form backed by **iOS Keychain**, model-tier table, on-device card
+Each of these is real, multi-week engineering, not UI work, and the architecture leaves seams for all of them:
 
-Plus the voice flow that's the spec's headline feature:
-
-- **Voice reply sheet** — three stages (listening / polishing / result). Uses **SFSpeechRecognizer** on-device for real dictation; if a user declines mic/speech permission the sheet falls back to a simulated dictation track so the demo still flows. The polished output is produced by a swappable `LLMProvider` (Mock by default; Anthropic adapter wired up if you paste a key in Brain).
-
-System pieces:
-
-- Custom tab bar matching the prototype's typography/spacing
-- Floating mic FAB for ad-hoc compose
-- Toast + confetti success affordances
-- Sheets: Voice reply, Review draft, Why-this (with staggered source reveal), Conditional snooze, Thread detail with AI summary
+- **Nano-model classification + obligation clustering** (spec §6). Today the ingestion layer (`Services/Ingestion.swift`) groups threads with a heuristic; replace `Ingestion.run(...)` with a real `LLMProvider.classify(...)` pass when ready.
+- **Voice profile learning** from your `Sent` folder.
+- **Push from Gmail watch + Cloud Pub/Sub**. Today we ingest on launch + manual refresh; a backend Pub/Sub subscriber that pings the app would slot in via the same `Ingestion` entry point.
+- **CASA security assessment** — required to publish past 100 testers (Google's clock, not yours).
+- **Calendar / Contacts** — the spec calls these out as v1 sources for scheduling and identity. EventKit / Contacts can be added behind the existing `Person`/`Obligation` shape without rework.
+- **App icon** — placeholder; designed icon TBD.
 
 ## Architecture
 
 ```
 Chief/
-├── App/                ChiefApp.swift, AppState.swift (the @Observable store)
-├── DesignSystem/       ChiefColors, ChiefTypography, ChiefAnimations
-├── Models/             Domain.swift, SeedData.swift
+├── App/
+│   ├── ChiefApp.swift            @main, GIDSignIn config + URL callback
+│   ├── AppState.swift            @Observable store; auth + ingest + send orchestration
+│   └── Config.swift              googleClientID + scopes (the only thing you edit)
+├── DesignSystem/                 ChiefColors, ChiefTypography, ChiefAnimations
+├── Models/                       Domain types (Obligation, LedgerEntry, …), SeedData
 ├── Services/
-│   ├── LLMProvider.swift           protocol + MockLLMProvider
-│   ├── AnthropicLLMProvider.swift  Claude adapter — used once a key is saved
-│   ├── KeychainService.swift       generic password storage (Keychain)
-│   └── SpeechRecognizer.swift      SFSpeechRecognizer wrapper
+│   ├── GoogleAuth.swift          GIDSignIn wrapper — sign-in / restore / token refresh
+│   ├── GmailClient.swift         REST client (URLSession) + MIME walker + sender
+│   ├── Ingestion.swift           Gmail threads → Obligations + Ledger derivation
+│   ├── LLMProvider.swift         Protocol + MockLLMProvider
+│   ├── AnthropicLLMProvider.swift  Claude Sonnet 4.5 adapter (used once an API key is saved)
+│   ├── KeychainService.swift     Generic-password storage for the LLM API key
+│   └── SpeechRecognizer.swift    SFSpeechRecognizer wrapper for voice reply
 ├── Views/
-│   ├── Root/           RootView + ChiefTabBar
-│   ├── Brief/          BriefView
-│   ├── Queue/          QueueView, DecisionCard, MiniDraftRow, ClearStateView
-│   ├── Ledger/         LedgerView
-│   ├── Brain/          BrainView (dial + API-key form)
-│   ├── Voice/          VoiceReplySheet
-│   ├── Sheets/         ReviewDraftSheet, WhyThisSheet, SnoozeSheet, ThreadDetailSheet
-│   └── Components/     Card, Chevron, Pill, Avatar, MicButton, FAB, ChiefButton,
-│                       ScreenHeader, Toast, Confetti
-└── Resources/          Info.plist, Assets.xcassets
+│   ├── Onboarding/               ConnectGmailView (first-run sign-in gate)
+│   ├── Brain/                    BrainView + AccountCard (signed-in/out states)
+│   ├── Brief/  Queue/  Ledger/   Surfaces from the prototype
+│   ├── Voice/                    VoiceReplySheet — listen → polish → result → send
+│   ├── Sheets/                   ReviewDraft, WhyThis, Snooze, ThreadDetail
+│   └── Components/  Root/        Reusable components + tab bar
+└── Resources/                    Info.plist (URL scheme + usage strings), Assets.xcassets
 ```
 
 ### Provider-agnostic LLM layer
 
-Spec §6 calls for a thin model-router so the cloud key today can become an on-device adapter tomorrow without touching product code. The whole app talks to `LLMProvider`, a one-method protocol (`polish(rough:context:recipient:fallback:)`). Today there are two adapters:
+Spec §6 calls for a thin model router so today's cloud key can become an on-device adapter tomorrow without touching product code. The whole app talks to `LLMProvider.polish(...)`. There are two adapters today (`MockLLMProvider`, `AnthropicLLMProvider`); drop in a `LocalLLMProvider` later for the on-device tier.
 
-- `MockLLMProvider` — used by default; returns the canned polished draft after a short delay
-- `AnthropicLLMProvider` — calls `claude-sonnet-4-5` via `/v1/messages` with the spec's drafting prompt, falls back silently on any error
+### Key storage
 
-When the on-device foundation models land, drop in a `LocalLLMProvider` adapter; nothing else changes.
+- The **Gmail OAuth token** lives in Keychain via the GoogleSignIn SDK (no extra work).
+- The **LLM API key** (Anthropic) lives in Keychain via `KeychainService` — `kSecClassGenericPassword` with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. Nothing in the binary.
 
-### Keychain-backed API key
+### Launch arguments (useful for screenshots)
 
-Per spec §10, the key never lives in the binary. `KeychainService` stores it as `kSecClassGenericPassword` with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`. The Brain screen's masked `sk-···· abcd` indicator reflects what's currently in Keychain; "Remove stored key" is a real `SecItemDelete`.
-
-## What is intentionally *not* in this build
-
-These items from spec §11 are real, multi-week engineering tracks gated on external dependencies, not on UI work:
-
-- **Gmail OAuth / CASA assessment** — Google review takes weeks of clock time. The data layer is structured around an `Obligation` model that the ingestion → classify → cluster pipeline (spec §6) will populate; today it's seeded from `SeedData`.
-- **Calendar + Contacts ingestion** — the data shape is in place (`Person`, free/busy in `recommendation`), but the EventKit/Contacts integration is not.
-- **Voice profile learning, retrieval index, profile (semantic) memory** — spec §7. Slot into the `LLMProvider` context bundle when implemented.
-- **Push from Gmail watch + Pub/Sub** — backend work, not iOS.
-- **On-device foundation models** — north star, dropped in as a `LocalLLMProvider` when iOS exposes it for general apps.
-- **App icon** — placeholder only; designed icon to be supplied.
+| Flag | Effect |
+|---|---|
+| `-initialTab brief\|queue\|ledger\|brain` | Open straight to a tab |
+| `-openVoice 1` | Open Queue + voice reply sheet |
+| `-skipOnboarding 1` | Skip the Connect Gmail screen (preview data) |
 
 ## Tested on
 
-- Xcode 16.2, Swift 6.0
-- iPhone 16 Pro simulator (iOS 18.2) — Brief, Queue, Ledger, Brain all verified visually; voice sheet renders and correctly requests `NSSpeechRecognitionUsageDescription`
+- Xcode 16.2 · Swift 6.0
+- iPhone 16 Pro simulator (iOS 18.2) — Brief, Queue, Ledger, Brain, voice sheet, onboarding all verified visually
