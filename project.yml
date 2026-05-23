@@ -37,7 +37,7 @@ targets:
         product: GoogleSignInSwift
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.chief.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.lastbyte.chief
         INFOPLIST_FILE: Chief/Resources/Info.plist
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO

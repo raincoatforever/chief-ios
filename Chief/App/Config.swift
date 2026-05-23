@@ -22,7 +22,7 @@ import Foundation
 /// and the app will keep showing the seeded preview data.
 enum Config {
     /// e.g. "12345-abcdefghij.apps.googleusercontent.com"
-    static let googleClientID: String = ""
+    static let googleClientID: String = "1063459690464-b4f21pqkhdvv1mvvdk3a3ank436lhf5u.apps.googleusercontent.com"
 
     static var isGoogleConfigured: Bool {
         !googleClientID.isEmpty && googleClientID.hasSuffix(".apps.googleusercontent.com")

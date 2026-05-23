@@ -41,7 +41,7 @@ Google's OAuth requirements mean this is a one-time setup nobody can skip — bu
 
 1. **APIs & Services → Credentials → Create credentials → OAuth client ID**.
 2. **Application type:** iOS.
-3. **Bundle ID:** `app.chief.ios` (must match `project.yml`).
+3. **Bundle ID:** `com.lastbyte.chief` (must match `project.yml`).
 4. Copy the client ID — looks like `123456-abcdefg.apps.googleusercontent.com`.
 
 ### 4. Wire it into the app
