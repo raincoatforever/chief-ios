@@ -35,5 +35,16 @@ struct MiniDraftRow: View {
         }
         .buttonStyle(.plain)
         .pressable(0.98)
+        .contextMenu {
+            Button {
+                state.activeSheet = .reviewDraft(obligation)
+            } label: { Label("Review draft", systemImage: "pencil.line") }
+            Button {
+                state.activeSheet = .snooze(obligation)
+            } label: { Label("Snooze", systemImage: "clock") }
+            Button(role: .destructive) {
+                state.dismissObligation(obligation.id)
+            } label: { Label("Dismiss", systemImage: "xmark.circle") }
+        }
     }
 }

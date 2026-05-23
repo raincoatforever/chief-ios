@@ -27,9 +27,14 @@ struct Ingestion {
     let myEmail: String?
     let myName: String?
     let llm: LLMProvider
+    /// Gmail thread IDs the user has explicitly dismissed in-app.
+    /// We skip them entirely on the next ingest — they never re-enter the queue or ledger.
+    let dismissedThreadIDs: Set<String>
 
     func run(maxThreads: Int = 25) async throws -> Result {
-        let summaries = try await gmail.listInboxThreads(maxResults: maxThreads)
+        let allSummaries = try await gmail.listInboxThreads(maxResults: maxThreads)
+        // Drop anything the user has explicitly dismissed — they don't want to see it again.
+        let summaries = allSummaries.filter { !dismissedThreadIDs.contains($0.id) }
 
         // Fetch threads in fixed-size parallel batches (Swift 6 strict-concurrency-safe).
         let batchSize = 4
@@ -128,36 +133,28 @@ struct Ingestion {
                 )
                 obligations.append(ob)
 
-                // Only personal threads get a ledger "you owe" entry — we don't owe Stripe a reply.
-                if !automated {
-                    let hoursOld = now.timeIntervalSince(last.date) / 3600
-                    ledger.append(LedgerEntry(
-                        id: UUID(),
-                        direction: .youOwe,
-                        person: participants.first ?? Self.personFromEmail(last.fromEmail),
-                        title: "\(participants.first?.name.shortFirst() ?? last.fromName.shortFirst()) — \(first.subject.trimSubject().truncated(40))",
-                        detail: "Asked \(relativeHumanDays(hours: hoursOld))",
-                        isWarning: hoursOld > 72,
-                        hasDraft: false,
-                        actionLabel: "Review",
-                        dueDate: nil,
-                        openedAt: last.date
-                    ))
-                }
+                // Ledger is rebuilt *after* enrichment from category=.personal items only,
+                // so we don't add anything here. See buildLedger(...) below.
             }
         }
 
         // Stable, intuitive ordering: most recent decisions first.
         obligations.sort { ($0.createdAt) > ($1.createdAt) }
-        ledger.sort { $0.openedAt > $1.openedAt }
 
         // --- LLM enrichment ---------------------------------------------------------
-        // Ask the configured LLM to read each needs-you thread and propose:
-        //   - stakes (overrides the keyword heuristic above)
+        // Ask the configured LLM to read each thread and propose:
+        //   - category (personal / heads_up / notification) — overrides the heuristic
+        //   - stakes
         //   - one-line recommendation
         //   - a draft reply in the user's voice (lands on the decision card)
         // MockLLMProvider returns nil here → heuristics stand. OpenAI populates everything.
         obligations = await enrich(obligations)
+
+        // Build the ledger from the *final* obligations, not from the heuristic guess.
+        // - Only LLM-personal threads count as "you owe a reply"
+        // - Deduped by sender so a chatty thread / multiple invites don't carpet the ledger
+        ledger.append(contentsOf: buildLedger(from: obligations, now: now))
+        ledger.sort { $0.openedAt > $1.openedAt }
 
         return Result(
             obligations: obligations,
@@ -165,6 +162,55 @@ struct Ingestion {
             handled: Array(handled.prefix(8)),
             totalNew: details.count
         )
+    }
+
+    // MARK: - Ledger derivation (post-enrichment)
+
+    private func buildLedger(from obligations: [Obligation], now: Date) -> [LedgerEntry] {
+        // Group inbound personal obligations by sender email. Keep the most recent per person,
+        // and tack a "+N more" hint onto detail when a sender has multiple open threads.
+        let inbound = obligations.filter {
+            $0.category == .personal &&
+            $0.state == .needsYou &&
+            $0.gmailThreadID != nil
+        }
+
+        var bySender: [String: [Obligation]] = [:]
+        for ob in inbound {
+            let key = ob.participants.first?.email?.lowercased() ?? ob.title.lowercased()
+            bySender[key, default: []].append(ob)
+        }
+
+        var entries: [LedgerEntry] = []
+        for (_, group) in bySender {
+            // Most recent first within a sender.
+            let sorted = group.sorted { $0.createdAt > $1.createdAt }
+            guard let primary = sorted.first else { continue }
+            let person = primary.participants.first ?? Self.personFromEmail(primary.recipientEmails.first ?? "—")
+            let hoursOld = now.timeIntervalSince(primary.createdAt) / 3600
+
+            let displayTitle: String
+            if sorted.count > 1 {
+                displayTitle = "\(person.name.shortFirst()) — \(sorted.count) open threads"
+            } else {
+                displayTitle = "\(person.name.shortFirst()) — \(primary.title.truncated(42))"
+            }
+
+            entries.append(LedgerEntry(
+                id: UUID(),
+                direction: .youOwe,
+                person: person,
+                title: displayTitle,
+                detail: "Asked \(relativeHumanDays(hours: hoursOld))",
+                isWarning: hoursOld > 72,
+                hasDraft: !(primary.draft?.body.isEmpty ?? true),
+                actionLabel: "Review",
+                dueDate: nil,
+                openedAt: primary.createdAt
+            ))
+        }
+        // Cap to keep the ledger scannable.
+        return Array(entries.sorted { $0.openedAt > $1.openedAt }.prefix(8))
     }
 
     // MARK: - LLM enrichment

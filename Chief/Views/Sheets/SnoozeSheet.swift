@@ -5,12 +5,20 @@ struct SnoozeSheet: View {
     @Environment(\.dismiss) private var dismiss
     let obligation: Obligation
 
-    private let options = [
-        "When Lena replies",
-        "When I’m at my desk",
-        "Tomorrow morning",
-        "In 3 days",
-    ]
+    private var primaryName: String {
+        obligation.participants.first?.name.split(separator: " ").first.map(String.init)
+            ?? obligation.participants.first?.email
+            ?? "they"
+    }
+
+    private var options: [String] {
+        [
+            "When \(primaryName) replies",
+            "When I’m at my desk",
+            "Tomorrow morning",
+            "In 3 days",
+        ]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -33,18 +41,7 @@ struct SnoozeSheet: View {
                         dismiss()
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "clock")
-                                .font(.system(size: 14, weight: .medium))
-                                .foregroundStyle(ChiefColors.accent)
-                                .frame(width: 34, height: 34)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(ChiefColors.cardHi)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .strokeBorder(ChiefColors.line, lineWidth: 1)
-                                )
+                            iconTile("clock", tint: ChiefColors.accent)
                             Text(opt)
                                 .font(ChiefFont.sans(13.5, weight: .semibold))
                                 .foregroundStyle(ChiefColors.ink)
@@ -60,9 +57,51 @@ struct SnoozeSheet: View {
                     }
                 }
             }
+
+            // --- Dismiss --------------------------------------------------------------
+            // Different intent than snooze: "I don't need to see this again, ever."
+            // Persisted in AppState so the next ingest filters it out too.
+            Divider()
+                .padding(.vertical, 6)
+
+            Button {
+                state.dismissObligation(obligation.id)
+                dismiss()
+            } label: {
+                HStack(spacing: 12) {
+                    iconTile("xmark", tint: ChiefColors.signal)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Dismiss this thread")
+                            .font(ChiefFont.sans(13.5, weight: .semibold))
+                            .foregroundStyle(ChiefColors.signal)
+                        Text("Chief won’t bring it back on future ingests.")
+                            .font(ChiefFont.sans(11.5))
+                            .foregroundStyle(ChiefColors.inkSoft)
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 13)
+            }
+            .buttonStyle(.plain)
+
             Spacer()
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 26)
+    }
+
+    private func iconTile(_ name: String, tint: Color) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 14, weight: .medium))
+            .foregroundStyle(tint)
+            .frame(width: 34, height: 34)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(ChiefColors.cardHi)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(ChiefColors.line, lineWidth: 1)
+            )
     }
 }

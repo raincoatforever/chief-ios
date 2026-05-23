@@ -95,6 +95,21 @@ struct LedgerRow: View {
                 withAnimation(.easeOut(duration: 0.45)) { slidingOut = true }
             }
         }
+        .contextMenu {
+            switch entry.direction {
+            case .owedToYou:
+                Button {
+                    state.chaseLedger(entry.id)
+                } label: { Label("Chase", systemImage: "paperplane") }
+            case .youOwe:
+                Button {
+                    tapped()
+                } label: { Label("Review draft", systemImage: "pencil.line") }
+            }
+            Button(role: .destructive) {
+                state.dismissLedgerEntry(entry.id)
+            } label: { Label("Dismiss", systemImage: "xmark.circle") }
+        }
     }
 
     private var detailText: Text {

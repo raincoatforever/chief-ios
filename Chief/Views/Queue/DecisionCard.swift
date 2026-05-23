@@ -210,6 +210,18 @@ struct DecisionCard: View {
                         .foregroundStyle(ChiefColors.accent)
                 }
                 .buttonStyle(.plain)
+
+                Text("·")
+                    .foregroundStyle(ChiefColors.inkFaint)
+
+                Button {
+                    state.dismissObligation(obligation.id)
+                } label: {
+                    Text("Dismiss")
+                        .font(ChiefFont.sans(12, weight: .semibold))
+                        .foregroundStyle(ChiefColors.inkFaint)
+                }
+                .buttonStyle(.plain)
             }
             .frame(maxWidth: .infinity)
         }

@@ -55,6 +55,11 @@ final class AppState {
     var ingestInFlight = false
     var ingestError: String?
 
+    /// Gmail thread IDs the user has explicitly dismissed. Persisted across launches so
+    /// noisy senders don't keep coming back to the queue / ledger on every ingest.
+    private(set) var dismissedThreadIDs: Set<String> = []
+    private let dismissedKey = "chief.dismissedThreadIDs.v1"
+
     // MARK: - Brain / settings
     var autonomy: AutonomyTier = .draft
     var provider: LLMProviderKind = .openai
@@ -87,6 +92,7 @@ final class AppState {
         self.ledger = SeedData.ledger
         self.llm = MockLLMProvider()
         loadAPIKey()
+        loadDismissed()
 
         // Launch args for screenshots / deep links:
         //   -initialTab brief|queue|ledger|brain
@@ -287,6 +293,55 @@ final class AppState {
         celebrate(toast)
     }
 
+    // MARK: - Dismiss
+    //
+    // "I don't care about this thread; never bring it back." Persists the Gmail thread ID
+    // so it's filtered at the next ingest too.
+
+    func dismissObligation(_ id: UUID) {
+        guard let idx = obligations.firstIndex(where: { $0.id == id }) else { return }
+        let target = obligations[idx]
+        if let tid = target.gmailThreadID {
+            dismissedThreadIDs.insert(tid)
+            saveDismissed()
+        }
+        let targetPerson = target.participants.first
+        withAnimation(ChiefAnim.decision) {
+            obligations.removeAll { $0.id == id }
+            // Also pull any ledger entries that were derived from the same sender.
+            if let p = targetPerson {
+                ledger.removeAll { $0.person == p }
+            }
+        }
+        showToast("Dismissed · won’t bring it back", check: true)
+    }
+
+    func dismissLedgerEntry(_ id: UUID) {
+        guard let idx = ledger.firstIndex(where: { $0.id == id }) else { return }
+        let entry = ledger[idx]
+        // If the entry maps to an obligation with a Gmail thread, persist the dismissal so
+        // it doesn't reappear on the next ingest.
+        if let ob = obligations.first(where: { $0.participants.first == entry.person }),
+           let tid = ob.gmailThreadID {
+            dismissedThreadIDs.insert(tid)
+            saveDismissed()
+        }
+        withAnimation(.easeOut(duration: 0.4)) {
+            ledger.removeAll { $0.id == id }
+        }
+        showToast("Dismissed", check: true)
+    }
+
+    private func loadDismissed() {
+        if let arr = UserDefaults.standard.array(forKey: dismissedKey) as? [String] {
+            dismissedThreadIDs = Set(arr)
+        }
+    }
+
+    private func saveDismissed() {
+        UserDefaults.standard.set(Array(dismissedThreadIDs), forKey: dismissedKey)
+    }
+
     func chaseLedger(_ id: UUID) {
         guard let idx = ledger.firstIndex(where: { $0.id == id }) else { return }
         ledger[idx].chased = true
@@ -350,7 +405,8 @@ final class AppState {
             gmail: client,
             myEmail: auth.currentUser?.email,
             myName: auth.currentUser?.givenName ?? auth.currentUser?.displayName,
-            llm: llm
+            llm: llm,
+            dismissedThreadIDs: dismissedThreadIDs
         )
         let result = try await ingest.run(maxThreads: 25)
 
