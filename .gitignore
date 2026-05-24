@@ -1,0 +1,25 @@
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+*.xcuserdata*
+xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+
+# XcodeGen output is checked in (so a fresh clone can `open` directly), but
+# the per-user state inside it is not.
+
+# macOS
+.DS_Store
+
+# Swift
+.swiftpm/
+.build/
+Packages/
+Package.resolved
+
+# Local
+*.local.*
